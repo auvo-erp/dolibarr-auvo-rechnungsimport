@@ -120,7 +120,7 @@ if ($action == 'upload' && $canUpload) {
 		$ok = $object->create($user) > 0;
 		if ($ok && $expenseMode) {
 			// doc_type is not in ImportedInvoice::$fields (see auvorechnungsimport_doctype.php), so it is set here.
-			$ok = (bool) $db->query("UPDATE ".MAIN_DB_PREFIX."auvorechnungsimport_importedinvoice SET doc_type = '".AUVORECHNUNGSIMPORT_DOC_TYPE_EXPENSE."', fk_user_expense = ".((int) $user->id)." WHERE rowid = ".((int) $object->id));
+			$ok = auvorechnungsimport_set_expense_owner($db, (int) $object->id, (int) $user->id);
 		}
 		if ($ok) {
 			$destdir = DOL_DATA_ROOT.'/auvorechnungsimport/'.$object->id;

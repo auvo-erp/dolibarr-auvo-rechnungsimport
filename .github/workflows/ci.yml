@@ -56,6 +56,9 @@ jobs:
       - name: Expense report tests (#29)
         run: php tests/expense-report-tests.php
 
+      - name: Email Collector receipt owner tests
+        run: php tests/mail-owner-tests.php
+
       - name: Settings tests (defaults, choices, status lists)
         run: php tests/settings-tests.php
 

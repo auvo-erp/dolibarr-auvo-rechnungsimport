@@ -16,6 +16,7 @@ AuvoRechnungsimportEmailCollectorAction=In Rechnungsimport übernehmen
 AuvoRechnungsimportEmailNoSupportedAttachments=In dieser E-Mail wurden keine nichtleeren PDF- oder XML-Anhänge gefunden.
 AuvoRechnungsimportEmailTestSkipped=Testlauf des E-Mail-Sammlers: Es wurden keine Anhänge importiert.
 AuvoRechnungsimportEmailQueued=%s PDF-/XML-Datei(en) eingereiht; der Hintergrundprozess startet nach dem Abschluss der Sammler-Transaktion.
+AuvoRechnungsimportEmailReceipts=%s Beleg(e) als Spesenbeleg an %s (Meine Belege).
 AuvoRechnungsimportEmailSpamHeld=%s PDF-/XML-Datei(en) zur Spam-Prüfung zurückgehalten; kein Hintergrundprozess gestartet.
 AuvoRechnungsimportEmailReadFailed=Der Anhang „%s“ aus dieser E-Mail konnte nicht gelesen werden.
 AuvoRechnungsimportEmailCreateFailed=Für den Anhang „%s“ konnte kein Importdatensatz angelegt werden.

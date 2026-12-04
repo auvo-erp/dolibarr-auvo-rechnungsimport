@@ -16,6 +16,7 @@ AuvoRechnungsimportEmailCollectorAction=Add to invoice import
 AuvoRechnungsimportEmailNoSupportedAttachments=No non-empty PDF or XML attachments were found in this email.
 AuvoRechnungsimportEmailTestSkipped=Email Collector test run: no attachments were imported.
 AuvoRechnungsimportEmailQueued=%s PDF/XML attachment(s) queued; background worker starts after the collector transaction commits.
+AuvoRechnungsimportEmailReceipts=%s receipt(s) assigned to %s as expense receipts (My receipts).
 AuvoRechnungsimportEmailSpamHeld=%s PDF/XML attachment(s) held for spam review; no background worker was started.
 AuvoRechnungsimportEmailReadFailed=Could not read attachment "%s" from this email.
 AuvoRechnungsimportEmailCreateFailed=Could not create an import record for attachment "%s".
