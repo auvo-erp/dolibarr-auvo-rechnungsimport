@@ -287,7 +287,7 @@ $filterStatuses = array_values(array_filter(array_map('intval', (array) GETPOST(
 	return $status >= 0;
 }));
 $searchSource = GETPOST('search_source', 'alpha');
-$searchTraceId = auvorechnungsimport_trace_id_search((string) GETPOST('search_trace_id', 'restricthtml'));
+$searchTraceId = auvorechnungsimport_trace_id_search((string) GETPOST('search_trace_id', 'none'));
 // With expense receipts on, receipts at an employee are listed greyed out; this filter hides them.
 $hideReceipts = !$expenseMode && auvorechnungsimport_expense_enabled() && GETPOSTINT('hide_receipts') === 1;
 // "Remove filters" button of the search row.
@@ -332,7 +332,7 @@ if ($expenseMode) {
 	unset($arrayfields['f.ref'], $arrayfields['t.reminder_count'], $arrayfields['t.last_reminder'], $arrayfields['t.supplier_match_confidence']);
 	$arrayfields['s.nom']['label'] = 'AuvoRechnungsimportIssuer';
 }
-if (!auvorechnungsimport_has_trace_id_column($db)) unset($arrayfields['t.trace_id']);
+if (!auvorechnungsimport_has_trace_id_column($db)) unset($arrayfields['t.trace_id'], $sortExpressions['t.trace_id']);
 $arrayfields = dol_sort_array($arrayfields, 'position');
 // Saving the column choice changes a user setting: only from the list form (POST, token checked by Dolibarr).
 if ($_SERVER['REQUEST_METHOD'] === 'POST') include DOL_DOCUMENT_ROOT.'/core/actions_changeselectedfields.inc.php';

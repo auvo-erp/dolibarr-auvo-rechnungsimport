@@ -167,7 +167,7 @@ function auvorechnungsimport_import_expense_owner($db, $importId)
 
 /**
  * Makes an import the expense receipt of an employee (doc_type expense, fk_user_expense), e.g. after an upload in
- * "My receipts" or a mail to the employee. Before update_003.sql there is no column and nothing is done.
+ * "My receipts" or a mail to the employee. Before update_003.sql there is no column: false, nothing is done.
  *
  * @param DoliDB $db
  * @param int    $importId
@@ -176,7 +176,7 @@ function auvorechnungsimport_import_expense_owner($db, $importId)
  */
 function auvorechnungsimport_set_expense_owner($db, $importId, $userId)
 {
-	if (!auvorechnungsimport_has_doc_type_column($db)) return true;
+	if (!auvorechnungsimport_has_doc_type_column($db)) return false;
 	return (bool) $db->query("UPDATE ".MAIN_DB_PREFIX."auvorechnungsimport_importedinvoice SET doc_type = '".AUVORECHNUNGSIMPORT_DOC_TYPE_EXPENSE."', fk_user_expense = ".((int) $userId)
 		." WHERE rowid = ".((int) $importId)." AND entity IN (".getEntity('importedinvoice').")");
 }

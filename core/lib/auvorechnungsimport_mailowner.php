@@ -17,7 +17,8 @@
 
 /**
  * Email addresses in one header field (To, Cc, From, ...) of raw mail headers, lower case, without duplicates.
- * Folded lines, display names, quoted names with commas and MIME-encoded words are handled.
+ * Folded lines, display names and quoted names with commas are handled. MIME-encoded display names are not decoded:
+ * an "@" in them stays encoded (=40), so an address hidden in a name is never taken.
  *
  * @param string $headers Raw mail headers
  * @param string $field   Header name, e.g. "To"
@@ -30,11 +31,6 @@ function auvorechnungsimport_mail_header_addresses($headers, $field)
 	if (!preg_match_all('/^'.preg_quote($field, '/').':[ \t]*(.*)$/im', (string) $unfolded, $matches)) return array();
 	$addresses = array();
 	foreach ($matches[1] as $value) {
-		// Encoded display names ("=?UTF-8?Q?M=C3=BCller?=") do not hide addresses, but decode for names with commas.
-		if (function_exists('iconv_mime_decode')) {
-			$decoded = @iconv_mime_decode($value, ICONV_MIME_DECODE_CONTINUE_ON_ERROR, 'UTF-8');
-			if (is_string($decoded) && $decoded !== '') $value = $decoded;
-		}
 		// Quoted display names may hold commas or "@": drop them before looking for addresses.
 		$value = preg_replace('/"(?:[^"\\\\]|\\\\.)*"/', '', $value);
 		if (!preg_match_all('/[A-Z0-9._%+\'-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i', (string) $value, $found)) continue;

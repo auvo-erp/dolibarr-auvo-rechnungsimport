@@ -69,7 +69,7 @@ function auvorechnungsimport_set_trace_id($db, $importId, $traceId)
 	$traceId = auvorechnungsimport_trace_id_clean($traceId);
 	if ($traceId === '' || !auvorechnungsimport_has_trace_id_column($db)) return true;
 	return (bool) $db->query("UPDATE ".MAIN_DB_PREFIX."auvorechnungsimport_importedinvoice SET trace_id = '".$db->escape($traceId)."'"
-		." WHERE rowid = ".((int) $importId));
+		." WHERE rowid = ".((int) $importId)." AND entity IN (".getEntity('importedinvoice').")");
 }
 
 /**
@@ -82,7 +82,7 @@ function auvorechnungsimport_set_trace_id($db, $importId, $traceId)
 function auvorechnungsimport_get_trace_id($db, $importId)
 {
 	if ((int) $importId <= 0 || !auvorechnungsimport_has_trace_id_column($db)) return '';
-	$resql = $db->query("SELECT trace_id FROM ".MAIN_DB_PREFIX."auvorechnungsimport_importedinvoice WHERE rowid = ".((int) $importId));
+	$resql = $db->query("SELECT trace_id FROM ".MAIN_DB_PREFIX."auvorechnungsimport_importedinvoice WHERE rowid = ".((int) $importId)." AND entity IN (".getEntity('importedinvoice').")");
 	$obj = $resql ? $db->fetch_object($resql) : null;
 	return $obj ? (string) $obj->trace_id : '';
 }

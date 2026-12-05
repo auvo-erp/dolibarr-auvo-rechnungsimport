@@ -37,6 +37,8 @@ check(auvorechnungsimport_mail_header_addresses($headers, 'To') === array('beleg
 check(auvorechnungsimport_mail_header_addresses($headers, 'From') === array('hans.mueller@shop.de'), 'quoted name with a comma');
 check(auvorechnungsimport_mail_header_addresses($headers, 'Cc') === array('juergen@club.de'), 'encoded display name');
 check(auvorechnungsimport_mail_header_addresses($headers, 'Bcc') === array(), 'missing field');
+check(auvorechnungsimport_mail_header_addresses("From: =?UTF-8?Q?volker=40club.de_via_Portal?= <noreply@portal.de>
+", 'From') === array('noreply@portal.de'), 'address inside an encoded name is not taken');
 check(auvorechnungsimport_mail_header_addresses("Return-Path: <a@b.de>\r\n", 'Path') === array(), 'field name must start the line');
 check(auvorechnungsimport_mail_address_variants('volker+belege@club.de') === array('volker+belege@club.de', 'volker@club.de'), 'plus address also without tag');
 check(auvorechnungsimport_mail_address_variants('volker@club.de') === array('volker@club.de'), 'plain address once');

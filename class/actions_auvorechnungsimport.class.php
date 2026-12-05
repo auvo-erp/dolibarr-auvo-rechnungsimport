@@ -141,7 +141,7 @@ class ActionsAuvoRechnungsimport extends CommonHookActions
 
 		// A mail to or from an employee (To/Cc first, then From): their expense receipt in "My receipts" (#29).
 		$receiptOwnerId = 0;
-		if (!$spamFlagged && auvorechnungsimport_expense_enabled() && !empty($parameters['header'])) {
+		if (!$spamFlagged && auvorechnungsimport_expense_enabled() && !empty($parameters['header']) && auvorechnungsimport_has_doc_type_column($this->db)) {
 			$db = $this->db;
 			$receiptOwnerId = auvorechnungsimport_mail_receipt_owner((string) $parameters['header'], function ($address) use ($db) {
 				return auvorechnungsimport_expense_users_by_email($db, $address);
@@ -248,11 +248,11 @@ class ActionsAuvoRechnungsimport extends CommonHookActions
 				dol_syslog('AuVo Rechnungsimport Email Collector: could not update import row for '.$file['name'].': '.$this->db->lasterror(), LOG_ERR);
 				return $this->failEmailCollectorImport($langs->trans('AuvoRechnungsimportEmailCreateFailed', $file['name']));
 			}
-			// Only for finding the import again: a failure is logged, the import goes on.
+			// Only for finding the import again: a failed update is logged and does not stop the import.
 			if (!auvorechnungsimport_set_trace_id($this->db, $import->id, $traceId)) {
 				dol_syslog('AuVo Rechnungsimport Email Collector: could not store the trace ID of '.$file['name'].': '.$this->db->lasterror(), LOG_WARNING);
 			}
-			// A duplicate stays where its original is.
+			// A duplicate is not assigned: it stays in the invoice import list, marked as duplicate of its original.
 			if ($receiptOwnerId > 0 && (int) $import->status !== ImportedInvoice::STATUS_DUPLICATE) {
 				if (!auvorechnungsimport_set_expense_owner($this->db, $import->id, $receiptOwnerId)) {
 					$this->removeEmailCollectorFiles($writtenFiles);
