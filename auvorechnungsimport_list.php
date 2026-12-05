@@ -287,12 +287,13 @@ $filterStatuses = array_values(array_filter(array_map('intval', (array) GETPOST(
 	return $status >= 0;
 }));
 $searchSource = GETPOST('search_source', 'alpha');
+$searchTraceId = auvorechnungsimport_trace_id_search((string) GETPOST('search_trace_id', 'restricthtml'));
 // With expense receipts on, receipts at an employee are listed greyed out; this filter hides them.
 $hideReceipts = !$expenseMode && auvorechnungsimport_expense_enabled() && GETPOSTINT('hide_receipts') === 1;
 // "Remove filters" button of the search row.
 if (GETPOST('button_removefilter_x', 'alpha') || GETPOST('button_removefilter.x', 'alpha') || GETPOST('button_removefilter', 'alpha')) {
 	$searchId = $searchUserCreat = $searchUserModif = 0;
-	$searchRef = $searchFilename = $searchMethod = $searchSupplier = $searchInvoiceRef = $searchAmount = $searchSource = '';
+	$searchRef = $searchFilename = $searchMethod = $searchSupplier = $searchInvoiceRef = $searchAmount = $searchSource = $searchTraceId = '';
 	$filterStatuses = array();
 	$hideReceipts = false;
 	foreach ($searchDates as $dateField => $range) $searchDates[$dateField] = array('start' => '', 'end' => '');
@@ -308,6 +309,7 @@ $arrayfields = array(
 	't.tms' => array('label' => 'DateModificationShort', 'checked' => 1, 'position' => 35),
 	't.extraction_method' => array('label' => 'AuvoRechnungsimportExtractionMethod', 'checked' => 0, 'position' => 40),
 	't.source' => array('label' => 'AuvoRechnungsimportSource', 'checked' => 0, 'position' => 50),
+	't.trace_id' => array('label' => 'AuvoRechnungsimportTraceId', 'checked' => 0, 'position' => 52),
 	's.nom' => array('label' => 'Supplier', 'checked' => 1, 'position' => 60),
 	't.supplier_match_confidence' => array('label' => 'AuvoRechnungsimportMatchConfidence', 'checked' => 0, 'position' => 65),
 	'invoice_ref' => array('label' => 'RefSupplier', 'checked' => 1, 'position' => 70),
@@ -330,6 +332,7 @@ if ($expenseMode) {
 	unset($arrayfields['f.ref'], $arrayfields['t.reminder_count'], $arrayfields['t.last_reminder'], $arrayfields['t.supplier_match_confidence']);
 	$arrayfields['s.nom']['label'] = 'AuvoRechnungsimportIssuer';
 }
+if (!auvorechnungsimport_has_trace_id_column($db)) unset($arrayfields['t.trace_id']);
 $arrayfields = dol_sort_array($arrayfields, 'position');
 // Saving the column choice changes a user setting: only from the list form (POST, token checked by Dolibarr).
 if ($_SERVER['REQUEST_METHOD'] === 'POST') include DOL_DOCUMENT_ROOT.'/core/actions_changeselectedfields.inc.php';
@@ -350,6 +353,7 @@ $hiddenFilters = array(
 	't.date_creation' => function () use (&$searchDates) { $searchDates['date_creation'] = array('start' => '', 'end' => ''); },
 	't.extraction_method' => function () use (&$searchMethod) { $searchMethod = ''; },
 	't.source' => function () use (&$searchSource) { $searchSource = ''; },
+	't.trace_id' => function () use (&$searchTraceId) { $searchTraceId = ''; },
 	's.nom' => function () use (&$searchSupplier) { $searchSupplier = ''; },
 	'invoice_ref' => function () use (&$searchInvoiceRef) { $searchInvoiceRef = ''; },
 	'invoice_date' => function () use (&$searchDates) { $searchDates['invoice_date'] = array('start' => '', 'end' => ''); },
@@ -374,6 +378,7 @@ $sortExpressions = array(
 	't.date_creation' => 't.date_creation',
 	't.extraction_method' => 't.extraction_method',
 	't.source' => 't.source',
+	't.trace_id' => 't.trace_id',
 	's.nom' => 's.nom',
 	't.fk_soc' => 't.fk_soc',
 	't.status' => 't.status',
@@ -465,6 +470,7 @@ if ($searchAmount !== '') {
 	$where[] = "t.extracted_data LIKE '%\"amount_ttc\":%".$db->escape($db->escapeforlike($amountNeedle))."%'";
 }
 if (in_array($searchSource, array('manual', 'emailcollector', 'upload', 'unknown'), true)) $where[] = "t.source = '".$db->escape($searchSource)."'";
+if ($searchTraceId !== '') $where[] = "t.trace_id LIKE '%".$db->escape($db->escapeforlike($searchTraceId))."%'";
 $whereSql = implode(' AND ', $where);
 
 $sql = "SELECT COUNT(*) as nb FROM ".MAIN_DB_PREFIX."auvorechnungsimport_importedinvoice as t";
@@ -476,7 +482,7 @@ if ($resql && ($count = $db->fetch_object($resql))) $total = (int) $count->nb;
 $num = min($limit, max(0, $total - $offset));
 
 $param = '';
-foreach (array('mode' => $mode, 'search_status' => $searchStatus, 'search_id' => $searchId ?: '', 'search_user_creat' => $searchUserCreat ?: '', 'search_user_modif' => $searchUserModif ?: '', 'search_ref' => $searchRef, 'search_filename' => $searchFilename, 'search_method' => $searchMethod, 'search_supplier' => $searchSupplier, 'search_invoice_ref' => $searchInvoiceRef, 'search_amount' => $searchAmount, 'search_source' => $searchSource) as $key => $value) {
+foreach (array('mode' => $mode, 'search_status' => $searchStatus, 'search_id' => $searchId ?: '', 'search_user_creat' => $searchUserCreat ?: '', 'search_user_modif' => $searchUserModif ?: '', 'search_ref' => $searchRef, 'search_filename' => $searchFilename, 'search_method' => $searchMethod, 'search_supplier' => $searchSupplier, 'search_invoice_ref' => $searchInvoiceRef, 'search_amount' => $searchAmount, 'search_source' => $searchSource, 'search_trace_id' => $searchTraceId) as $key => $value) {
 	if ($value !== '' && $value !== null) $param .= '&'.$key.'='.urlencode((string) $value);
 }
 foreach ($filterStatuses as $status) $param .= '&filter_status[]='.((int) $status);
@@ -539,6 +545,7 @@ if ($shown('t.source')) {
 	}
 	print '</select></td>';
 }
+if ($shown('t.trace_id')) print '<td class="liste_titre"><input class="flat maxwidth150" type="text" name="search_trace_id" value="'.dol_escape_htmltag($searchTraceId).'"></td>';
 if ($shown('s.nom')) print '<td class="liste_titre"><input class="flat minwidth150" type="text" name="search_supplier" value="'.dol_escape_htmltag($searchSupplier).'"></td>';
 if ($shown('t.supplier_match_confidence')) print '<td class="liste_titre"></td>';
 if ($shown('invoice_ref')) print '<td class="liste_titre"><input class="flat maxwidth100" type="text" name="search_invoice_ref" value="'.dol_escape_htmltag($searchInvoiceRef).'"></td>';
@@ -663,6 +670,7 @@ if ($records) {
 		if ($shown('t.tms')) print '<td>'.dol_print_date($rec->tms, 'dayhour').'</td>';
 		if ($shown('t.extraction_method')) print '<td>'.dol_escape_htmltag($rec->extraction_method).'</td>';
 		if ($shown('t.source')) print '<td>'.(isset($sourceLabels[$rec->source]) ? $langs->trans($sourceLabels[$rec->source]) : dol_escape_htmltag($rec->source)).'</td>';
+		if ($shown('t.trace_id')) print '<td class="tdoverflowmax200" title="'.dol_escape_htmltag((string) ($rec->trace_id ?? '')).'">'.dol_escape_htmltag((string) ($rec->trace_id ?? '')).'</td>';
 		if ($shown('s.nom')) {
 			print '<td>';
 			// Assigned supplier with link; else the name recognized on the invoice as plain text, so the issuer is visible.

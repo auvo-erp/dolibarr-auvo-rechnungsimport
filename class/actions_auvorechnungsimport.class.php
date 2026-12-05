@@ -148,6 +148,8 @@ class ActionsAuvoRechnungsimport extends CommonHookActions
 			});
 		}
 		$receiptFiles = 0;
+		// Trace ID of every import of this mail: its Message-ID, to find the import from the mail server's message trace.
+		$traceId = auvorechnungsimport_mail_message_id((string) ($parameters['header'] ?? ''));
 
 		$writtenFiles = array();
 		$queuedFiles = 0;
@@ -245,6 +247,10 @@ class ActionsAuvoRechnungsimport extends CommonHookActions
 				$this->removeEmailCollectorFiles($writtenFiles);
 				dol_syslog('AuVo Rechnungsimport Email Collector: could not update import row for '.$file['name'].': '.$this->db->lasterror(), LOG_ERR);
 				return $this->failEmailCollectorImport($langs->trans('AuvoRechnungsimportEmailCreateFailed', $file['name']));
+			}
+			// Only for finding the import again: a failure is logged, the import goes on.
+			if (!auvorechnungsimport_set_trace_id($this->db, $import->id, $traceId)) {
+				dol_syslog('AuVo Rechnungsimport Email Collector: could not store the trace ID of '.$file['name'].': '.$this->db->lasterror(), LOG_WARNING);
 			}
 			// A duplicate stays where its original is.
 			if ($receiptOwnerId > 0 && (int) $import->status !== ImportedInvoice::STATUS_DUPLICATE) {

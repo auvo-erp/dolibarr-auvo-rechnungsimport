@@ -20,6 +20,7 @@
 require_once DOL_DOCUMENT_ROOT.'/core/lib/functions.lib.php';
 require_once __DIR__.'/auvorechnungsimport_text.php';
 require_once __DIR__.'/auvorechnungsimport_doctype.php';
+require_once __DIR__.'/auvorechnungsimport_trace.php';
 require_once __DIR__.'/auvorechnungsimport_suppliermatch.php';
 require_once __DIR__.'/auvorechnungsimport_settings.php';
 

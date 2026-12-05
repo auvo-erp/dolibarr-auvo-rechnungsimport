@@ -10,6 +10,7 @@
 
 require_once DOL_DOCUMENT_ROOT.'/core/class/commonobject.class.php';
 require_once dirname(__DIR__).'/core/lib/auvorechnungsimport_settings.php';
+require_once dirname(__DIR__).'/core/lib/auvorechnungsimport_trace.php';
 
 /**
  * CRUD class for one uploaded supplier invoice awaiting (or past) import.
@@ -86,6 +87,8 @@ class ImportedInvoice extends CommonObject
 	/** @var string|null SHA-256 of the stored file; null for imports received before the duplicate check existed */
 	public $file_hash;
 	public $source;
+	/** @var string Trace ID (Email Collector: Message-ID), not in $fields: the column comes with update_005.sql */
+	public $trace_id = '';
 	public $extraction_method;
 	public $extracted_data;
 	public $fk_soc;
@@ -130,6 +133,7 @@ class ImportedInvoice extends CommonObject
 		$result = $this->fetchCommon($id, $ref);
 		if ($result > 0) {
 			$this->date = $this->date_creation;
+			$this->trace_id = auvorechnungsimport_get_trace_id($this->db, (int) $this->id);
 		}
 		return $result;
 	}

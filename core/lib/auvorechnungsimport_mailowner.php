@@ -44,6 +44,20 @@ function auvorechnungsimport_mail_header_addresses($headers, $field)
 }
 
 /**
+ * The Message-ID of raw mail headers as it is written there (angle brackets kept, a folded line joined), '' for none.
+ * Used as trace ID of the import, so it can be pasted into the mail server's message trace.
+ *
+ * @param string $headers Raw mail headers
+ * @return string
+ */
+function auvorechnungsimport_mail_message_id($headers)
+{
+	$unfolded = preg_replace("/\r?\n[ \t]+/", ' ', (string) $headers);
+	if (!preg_match('/^Message-ID:[ \t]*(.*?)[ \t]*\r?$/im', (string) $unfolded, $m)) return '';
+	return trim($m[1]);
+}
+
+/**
  * The addresses to look up for one mail address: itself and, for a plus address ("volker+belege@club.de"), the address
  * without the tag ("volker@club.de").
  *

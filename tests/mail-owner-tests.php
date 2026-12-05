@@ -54,6 +54,16 @@ check($owner("From: shop@x.de\r\nTo: volker+belege@club.de\r\n") === 11, 'plus a
 check($owner("From: shop@x.de\r\nTo: belege@club.de\r\n") === 0, 'no employee: invoice');
 check($owner('') === 0, 'no headers');
 
+// Trace ID: the Message-ID as it is in the header
+require_once __DIR__.'/../core/lib/auvorechnungsimport_trace.php';
+check(auvorechnungsimport_mail_message_id("From: a@b.de\r\nMessage-ID: <DB4P250MB1030@EURP250.PROD.OUTLOOK.COM>\r\nTo: c@d.de\r\n") === '<DB4P250MB1030@EURP250.PROD.OUTLOOK.COM>', 'Message-ID with angle brackets');
+check(auvorechnungsimport_mail_message_id("Message-Id:\r\n <abc@x.de>\r\n") === '<abc@x.de>', 'folded Message-Id, any case');
+check(auvorechnungsimport_mail_message_id("In-Reply-To: <a@b>\r\nReferences: <c@d>\r\n") === '', 'no Message-ID, related fields not taken');
+check(auvorechnungsimport_mail_message_id('') === '', 'no headers, no Message-ID');
+check(auvorechnungsimport_trace_id_clean("  <abc@x.de>\r\n") === '<abc@x.de>', 'clean keeps the brackets, drops line break and space');
+check(mb_strlen(auvorechnungsimport_trace_id_clean('<'.str_repeat('a', 400).'@x.de>')) === 255, 'longer than 255 is cut');
+check(auvorechnungsimport_trace_id_search('<abc@x.de>') === 'abc@x.de' && auvorechnungsimport_trace_id_search('abc@x.de') === 'abc@x.de', 'search with or without brackets');
+
 if ($failures) {
 	echo "mail-owner-tests: $failures of $checks checks FAILED\n";
 	exit(1);

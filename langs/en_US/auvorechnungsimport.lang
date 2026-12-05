@@ -6,6 +6,7 @@ ModuleAuvoRechnungsimportDesc=Upload supplier invoices: reads XRechnung (CII/UBL
 AuvoRechnungsimportUpload=Upload invoices (PDF, ZUGFeRD/Factur-X, XRechnung XML)
 AuvoRechnungsimportUploadReceipts=Upload receipts (PDF, ZUGFeRD/Factur-X, XRechnung XML)
 AuvoRechnungsimportSource=Import source
+AuvoRechnungsimportTraceId=Tracking number (trace ID)
 AuvoRechnungsimportFileHash=File hash (SHA-256)
 AuvoRechnungsimportSourceManual=Manual upload
 AuvoRechnungsimportSourceEmail=Email collector
