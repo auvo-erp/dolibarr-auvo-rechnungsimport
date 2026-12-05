@@ -87,8 +87,8 @@ class ImportedInvoice extends CommonObject
 	/** @var string|null SHA-256 of the stored file; null for imports received before the duplicate check existed */
 	public $file_hash;
 	public $source;
-	/** @var string Trace ID (Email Collector: Message-ID), not in $fields: the column comes with update_005.sql */
-	public $trace_id = '';
+	/** @var ?string Trace ID (Email Collector: Message-ID); in $fields only when the column exists (update_005.sql) */
+	public $trace_id = null;
 	public $extraction_method;
 	public $extracted_data;
 	public $fk_soc;
@@ -99,6 +99,10 @@ class ImportedInvoice extends CommonObject
 	public function __construct($db)
 	{
 		$this->db = $db;
+		// Optional column from update_005.sql: read and written with the other fields once the module was reactivated.
+		if (auvorechnungsimport_has_trace_id_column($db)) {
+			$this->fields['trace_id'] = array('type' => 'varchar(255)', 'label' => 'AuvoRechnungsimportTraceId', 'enabled' => 1, 'position' => 59, 'notnull' => 0, 'visible' => 0);
+		}
 	}
 
 	/**
@@ -133,7 +137,6 @@ class ImportedInvoice extends CommonObject
 		$result = $this->fetchCommon($id, $ref);
 		if ($result > 0) {
 			$this->date = $this->date_creation;
-			$this->trace_id = auvorechnungsimport_get_trace_id($this->db, (int) $this->id);
 		}
 		return $result;
 	}

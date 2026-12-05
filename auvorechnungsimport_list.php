@@ -670,7 +670,10 @@ if ($records) {
 		if ($shown('t.tms')) print '<td>'.dol_print_date($rec->tms, 'dayhour').'</td>';
 		if ($shown('t.extraction_method')) print '<td>'.dol_escape_htmltag($rec->extraction_method).'</td>';
 		if ($shown('t.source')) print '<td>'.(isset($sourceLabels[$rec->source]) ? $langs->trans($sourceLabels[$rec->source]) : dol_escape_htmltag($rec->source)).'</td>';
-		if ($shown('t.trace_id')) print '<td class="tdoverflowmax200" title="'.dol_escape_htmltag((string) ($rec->trace_id ?? '')).'">'.dol_escape_htmltag((string) ($rec->trace_id ?? '')).'</td>';
+		if ($shown('t.trace_id')) {
+			$traceIdHtml = dol_escape_htmltag((string) ($rec->trace_id ?? ''));
+			print '<td class="tdoverflowmax200" title="'.$traceIdHtml.'">'.$traceIdHtml.'</td>';
+		}
 		if ($shown('s.nom')) {
 			print '<td>';
 			// Assigned supplier with link; else the name recognized on the invoice as plain text, so the issuer is visible.

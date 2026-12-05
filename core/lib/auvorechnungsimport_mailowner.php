@@ -16,6 +16,17 @@
  */
 
 /**
+ * Raw mail headers with folded lines joined (RFC 5322).
+ *
+ * @param string $headers
+ * @return string
+ */
+function auvorechnungsimport_mail_unfold_headers($headers)
+{
+	return (string) preg_replace("/\r?\n[ \t]+/", ' ', (string) $headers);
+}
+
+/**
  * Email addresses in one header field (To, Cc, From, ...) of raw mail headers, lower case, without duplicates.
  * Folded lines, display names and quoted names with commas are handled. MIME-encoded display names are not decoded:
  * an "@" in them stays encoded (=40), so an address hidden in a name is never taken.
@@ -26,9 +37,9 @@
  */
 function auvorechnungsimport_mail_header_addresses($headers, $field)
 {
-	// Unfold continuation lines (RFC 5322), then take every line of this field.
-	$unfolded = preg_replace("/\r?\n[ \t]+/", ' ', (string) $headers);
-	if (!preg_match_all('/^'.preg_quote($field, '/').':[ \t]*(.*)$/im', (string) $unfolded, $matches)) return array();
+	// Every line of this field, folded lines joined.
+	$unfolded = auvorechnungsimport_mail_unfold_headers($headers);
+	if (!preg_match_all('/^'.preg_quote($field, '/').':[ \t]*(.*)$/im', $unfolded, $matches)) return array();
 	$addresses = array();
 	foreach ($matches[1] as $value) {
 		// Quoted display names may hold commas or "@": drop them before looking for addresses.
@@ -48,8 +59,8 @@ function auvorechnungsimport_mail_header_addresses($headers, $field)
  */
 function auvorechnungsimport_mail_message_id($headers)
 {
-	$unfolded = preg_replace("/\r?\n[ \t]+/", ' ', (string) $headers);
-	if (!preg_match('/^Message-ID:[ \t]*(.*?)[ \t]*\r?$/im', (string) $unfolded, $m)) return '';
+	$unfolded = auvorechnungsimport_mail_unfold_headers($headers);
+	if (!preg_match('/^Message-ID:[ \t]*(.*?)[ \t]*\r?$/im', $unfolded, $m)) return '';
 	return trim($m[1]);
 }
 

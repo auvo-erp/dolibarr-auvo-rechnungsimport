@@ -198,7 +198,7 @@ function auvorechnungsimport_expense_users_by_email($db, $email)
 	while ($resql && ($obj = $db->fetch_object($resql))) {
 		$candidate = new User($db);
 		if ($candidate->fetch((int) $obj->rowid) <= 0) continue;
-		$candidate->loadRights();
+		$candidate->loadRights('auvorechnungsimport');
 		if ($candidate->hasRight('auvorechnungsimport', 'expense', 'own')) $ids[] = (int) $obj->rowid;
 	}
 	return $ids;

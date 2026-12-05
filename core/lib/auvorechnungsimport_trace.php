@@ -17,7 +17,7 @@
 if (!defined('AUVORECHNUNGSIMPORT_TRACE_ID_LENGTH')) define('AUVORECHNUNGSIMPORT_TRACE_ID_LENGTH', 255);
 
 /**
- * A trace ID as stored: line breaks of folded headers and surrounding space removed, cut to the column length.
+ * A trace ID as stored: line breaks and surrounding space removed, cut to the column length.
  * Nothing else is changed.
  *
  * @param string $value
@@ -56,33 +56,3 @@ function auvorechnungsimport_has_trace_id_column($db)
 	return $hasColumn;
 }
 
-/**
- * Stores the trace ID of an import. Without the column nothing is done.
- *
- * @param DoliDB $db
- * @param int    $importId
- * @param string $traceId
- * @return bool false when the update failed
- */
-function auvorechnungsimport_set_trace_id($db, $importId, $traceId)
-{
-	$traceId = auvorechnungsimport_trace_id_clean($traceId);
-	if ($traceId === '' || !auvorechnungsimport_has_trace_id_column($db)) return true;
-	return (bool) $db->query("UPDATE ".MAIN_DB_PREFIX."auvorechnungsimport_importedinvoice SET trace_id = '".$db->escape($traceId)."'"
-		." WHERE rowid = ".((int) $importId)." AND entity IN (".getEntity('importedinvoice').")");
-}
-
-/**
- * The trace ID of an import, '' for none.
- *
- * @param DoliDB $db
- * @param int    $importId
- * @return string
- */
-function auvorechnungsimport_get_trace_id($db, $importId)
-{
-	if ((int) $importId <= 0 || !auvorechnungsimport_has_trace_id_column($db)) return '';
-	$resql = $db->query("SELECT trace_id FROM ".MAIN_DB_PREFIX."auvorechnungsimport_importedinvoice WHERE rowid = ".((int) $importId)." AND entity IN (".getEntity('importedinvoice').")");
-	$obj = $resql ? $db->fetch_object($resql) : null;
-	return $obj ? (string) $obj->trace_id : '';
-}
