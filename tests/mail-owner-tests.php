@@ -42,9 +42,10 @@ check(auvorechnungsimport_mail_header_addresses("Return-Path: <a@b.de>\r\n", 'Pa
 check(auvorechnungsimport_mail_address_variants('volker+belege@club.de') === array('volker+belege@club.de', 'volker@club.de'), 'plus address also without tag');
 check(auvorechnungsimport_mail_address_variants('volker@club.de') === array('volker@club.de'), 'plain address once');
 
-// Rule: To/Cc first, then From
+// Rule: To first, then From; Cc does not count
 check($owner("From: shop@x.de\r\nTo: volker@club.de\r\n") === 11, 'mail to an employee');
-check($owner("From: shop@x.de\r\nTo: belege@club.de\r\nCc: volker@club.de\r\n") === 11, 'employee in Cc');
+check($owner("From: shop@x.de\r\nTo: belege@club.de\r\nCc: volker@club.de\r\n") === 0, 'employee only in Cc: invoice');
+check($owner("From: volker@club.de\r\nTo: belege@club.de\r\nCc: thomas@club.de\r\n") === 11, 'Cc ignored, the sender decides');
 check($owner("From: Volker <volker@club.de>\r\nTo: belege@club.de\r\n") === 11, 'employee sends to the shared address');
 check($owner("From: thomas@club.de\r\nTo: volker@club.de\r\n") === 11, 'To wins over From');
 check($owner("From: thomas@club.de\r\nTo: volker@club.de, thomas@club.de\r\n") === 14, 'two employees in To: the sender decides');

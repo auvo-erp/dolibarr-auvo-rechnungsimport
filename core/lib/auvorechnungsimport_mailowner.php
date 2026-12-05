@@ -10,8 +10,9 @@
  * Email Collector (#29): which employee a mailed receipt belongs to. Pure functions without Dolibarr, so the tests can
  * load them; the user lookup is passed in.
  *
- * Rule: the addresses in To and Cc first (mail sent to an employee's address or forwarded to them), then the sender
- * (an employee mails their receipt to a shared address). Exactly one employee in a step wins; several or none in To/Cc
+ * Rule: the addresses in To first (mail sent to an employee's address or forwarded to them), then the sender (an
+ * employee mails their receipt to a shared address). Cc does not count: a colleague in copy of a supplier invoice must
+ * not take it out of the invoice review. Exactly one employee in a step wins; several or none in To
  * go on to the sender; several or none there leave the import an invoice.
  */
 
@@ -89,7 +90,7 @@ function auvorechnungsimport_mail_address_variants($address)
 function auvorechnungsimport_mail_receipt_owner($headers, callable $lookup)
 {
 	$steps = array(
-		array_merge(auvorechnungsimport_mail_header_addresses($headers, 'To'), auvorechnungsimport_mail_header_addresses($headers, 'Cc')),
+		auvorechnungsimport_mail_header_addresses($headers, 'To'),
 		auvorechnungsimport_mail_header_addresses($headers, 'From'),
 	);
 	foreach ($steps as $addresses) {

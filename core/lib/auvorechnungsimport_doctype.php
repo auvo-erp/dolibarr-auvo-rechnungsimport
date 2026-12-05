@@ -199,7 +199,28 @@ function auvorechnungsimport_expense_users_by_email($db, $email)
 		$candidate = new User($db);
 		if ($candidate->fetch((int) $obj->rowid) <= 0) continue;
 		$candidate->loadRights('auvorechnungsimport');
-		if ($candidate->hasRight('auvorechnungsimport', 'expense', 'own')) $ids[] = (int) $obj->rowid;
+		if (!$candidate->hasRight('auvorechnungsimport', 'expense', 'own')) continue;
+		// Dolibarr gives admins every right of a module on activation: an admin counts only with the right from a group.
+		if (!empty($candidate->admin) && !auvorechnungsimport_user_has_group_expense_right($db, (int) $obj->rowid)) continue;
+		$ids[] = (int) $obj->rowid;
 	}
 	return $ids;
+}
+
+/**
+ * Whether one of the user's groups gives the right "own expense receipts".
+ *
+ * @param DoliDB $db
+ * @param int    $userId
+ * @return bool
+ */
+function auvorechnungsimport_user_has_group_expense_right($db, $userId)
+{
+	global $conf;
+	$resql = $db->query("SELECT ugu.fk_user FROM ".MAIN_DB_PREFIX."usergroup_user as ugu"
+		." INNER JOIN ".MAIN_DB_PREFIX."usergroup_rights as ugr ON ugr.fk_usergroup = ugu.fk_usergroup"
+		." INNER JOIN ".MAIN_DB_PREFIX."rights_def as rd ON rd.id = ugr.fk_id"
+		." WHERE ugu.fk_user = ".((int) $userId)." AND rd.module = 'auvorechnungsimport' AND rd.perms = 'expense' AND rd.subperms = 'own'"
+		." AND rd.entity = ".((int) $conf->entity)." AND ugr.entity = ".((int) $conf->entity));
+	return $resql && $db->num_rows($resql) > 0;
 }
