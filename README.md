@@ -713,12 +713,10 @@ jedes Modul bleibt einzeln installier- und entfernbar.
 
 ## Changelog
 
-### 1.1.0 (in Arbeit)
+### 1.1.0 — Spesenbelege von Mitarbeitern (Dezember 2026)
 
 - Neu: Spesenbelege von Mitarbeitern (#29), siehe „Spesenbelege (Mitarbeiter)“: Weiterleiten an Mitarbeiter, „Meine Belege“ mit eigenem Upload, Belegseite mit Spesenart je Position, Übernahme in eine Dolibarr-Spesenabrechnung mit Zusatzfeldern (Art, Titel, Geschäftspartner, Projekt) und Regeln per Trigger. Beide Listen nutzen jetzt das Upload-Formular von Dolibarr. Nach dem Update das Modul einmal deaktivieren und wieder aktivieren.
-
-### 1.0.3 (in Arbeit)
-
+- Die Zusatzfelder an der Spesenabrechnung, das Script auf ihrer Karte und die Regeln des Triggers gelten nur bei eingeschalteten Spesenbelegen. Wer Spesenabrechnungen ohne Spesenbelege nutzt, merkt vom Modul nichts.
 - Liste der Importe: Die Lieferantensuche findet ein nicht ausgewertetes Duplikat auch über den Lieferanten des Originals (#36).
 
 ### 1.0.2 — Überarbeitete Importliste, Einstellungen an einer Stelle (Dezember 2026)
