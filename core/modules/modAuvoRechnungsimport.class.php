@@ -280,6 +280,7 @@ class modAuvoRechnungsimport extends DolibarrModules
 	 */
 	private function createExpenseReportExtraFields()
 	{
+		global $conf;
 		require_once DOL_DOCUMENT_ROOT.'/core/class/extrafields.class.php';
 		$extrafields = new ExtraFields($this->db);
 		$extrafields->fetch_name_optionals_label('expensereport');
@@ -292,12 +293,17 @@ class modAuvoRechnungsimport extends DolibarrModules
 			'auvori_contact' => array('AuvoRechnungsimportEfReportContact', 'link', 104, '', array('options' => array('Contact:contact/class/contact.class.php' => null))),
 			'auvori_destination' => array('AuvoRechnungsimportEfReportDestination', 'varchar', 105, '255', ''),
 		);
+		// Only with expense receipts switched on: otherwise everyone who uses expense reports would see the fields.
+		$enabledCondition = 'isModEnabled("auvorechnungsimport") && isModEnabled("expensereport") && getDolGlobalInt("AUVORECHNUNGSIMPORT_EXPENSE_ENABLED")';
+		// Fields of an earlier version had no setting in their condition: bring them up to date on reactivation.
+		$this->db->query("UPDATE ".MAIN_DB_PREFIX."extrafields SET enabled = '".$this->db->escape($enabledCondition)."'"
+			." WHERE elementtype = 'expensereport' AND name IN ('".implode("', '", array_keys($fields))."') AND entity IN (0, ".((int) $conf->entity).")");
 		foreach ($fields as $name => $field) {
 			if (!empty($extrafields->attributes['expensereport']['label'][$name])) continue;
 			// (attrname, label, type, pos, size, elementtype, unique, required, default, param, alwayseditable, perms, list,
 			// help, computed, entity, langfile, enabled)
 			$result = $extrafields->addExtraField($name, $field[0], $field[1], $field[2], $field[3], 'expensereport', 0, 0, '', $field[4], 1, '', '1', '', '', '',
-				'auvorechnungsimport@auvorechnungsimport', 'isModEnabled("auvorechnungsimport") && isModEnabled("expensereport")');
+				'auvorechnungsimport@auvorechnungsimport', $enabledCondition);
 			if ($result <= 0) dol_syslog('AuVo Rechnungsimport: creating the expense report extrafield '.$name.' failed: '.$extrafields->error, LOG_WARNING);
 		}
 	}

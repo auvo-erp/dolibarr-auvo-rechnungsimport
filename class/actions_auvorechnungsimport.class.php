@@ -31,6 +31,7 @@ class ActionsAuvoRechnungsimport extends CommonHookActions
 	public function formObjectOptions($parameters, &$object, &$action, $hookmanager)
 	{
 		if (!in_array('expensereportcard', explode(':', (string) ($parameters['context'] ?? '')), true)) return 0;
+		if (!auvorechnungsimport_expense_enabled()) return 0;
 		// Only a known value goes into the script (the stored one could be anything, e.g. set through the API).
 		$trip = (string) ($object->array_options['options_auvori_kind'] ?? '') === 'trip' ? 'true' : 'false';
 		$this->resprints = '<script>jQuery(function ($) {'
