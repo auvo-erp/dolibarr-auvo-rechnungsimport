@@ -43,6 +43,8 @@ class InterfaceAuvoRechnungsimportTriggers extends DolibarrTriggers
 		if (!in_array($action, array('EXPENSE_REPORT_VALIDATE', 'EXPENSE_REPORT_DET_CREATE', 'EXPENSE_REPORT_DELETE', 'EXPENSE_REPORT_CANCEL'), true)) return 0;
 		require_once dirname(__DIR__, 2).'/class/importedinvoice.class.php';
 		require_once dirname(__DIR__, 2).'/class/service/expensereport.service.php';
+		// The field rules apply only with expense receipts on (the fields are hidden otherwise); delete and cancel always release a receipt.
+		if ($action !== 'EXPENSE_REPORT_DELETE' && $action !== 'EXPENSE_REPORT_CANCEL' && !auvorechnungsimport_expense_enabled()) return 0;
 
 		if ($action === 'EXPENSE_REPORT_VALIDATE') {
 			if (empty($object->array_options)) $object->fetch_optionals();

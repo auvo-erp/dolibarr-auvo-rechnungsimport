@@ -295,9 +295,14 @@ class modAuvoRechnungsimport extends DolibarrModules
 		);
 		// Only with expense receipts switched on: otherwise everyone who uses expense reports would see the fields.
 		$enabledCondition = 'isModEnabled("auvorechnungsimport") && isModEnabled("expensereport") && getDolGlobalInt("AUVORECHNUNGSIMPORT_EXPENSE_ENABLED")';
-		// Fields of an earlier version had no setting in their condition: bring them up to date on reactivation.
-		$this->db->query("UPDATE ".MAIN_DB_PREFIX."extrafields SET enabled = '".$this->db->escape($enabledCondition)."'"
-			." WHERE elementtype = 'expensereport' AND name IN ('".implode("', '", array_keys($fields))."') AND entity IN (0, ".((int) $conf->entity).")");
+		// Fields of an earlier version had no setting in their condition: bring them up to date on reactivation. A
+		// condition an admin changed himself stays.
+		$oldCondition = 'isModEnabled("auvorechnungsimport") && isModEnabled("expensereport")';
+		if (!$this->db->query("UPDATE ".MAIN_DB_PREFIX."extrafields SET enabled = '".$this->db->escape($enabledCondition)."'"
+			." WHERE elementtype = 'expensereport' AND name IN ('".implode("', '", array_keys($fields))."') AND entity IN (0, ".((int) $conf->entity).")"
+			." AND enabled = '".$this->db->escape($oldCondition)."'")) {
+			dol_syslog('AuVo Rechnungsimport: updating the condition of the expense report extrafields failed: '.$this->db->lasterror(), LOG_WARNING);
+		}
 		foreach ($fields as $name => $field) {
 			if (!empty($extrafields->attributes['expensereport']['label'][$name])) continue;
 			// (attrname, label, type, pos, size, elementtype, unique, required, default, param, alwayseditable, perms, list,
