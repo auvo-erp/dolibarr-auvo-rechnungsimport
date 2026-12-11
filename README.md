@@ -719,6 +719,10 @@ jedes Modul bleibt einzeln installier- und entfernbar.
 - Die Zusatzfelder an der Spesenabrechnung, das Script auf ihrer Karte und die Regeln des Triggers gelten nur bei eingeschalteten Spesenbelegen. Wer Spesenabrechnungen ohne Spesenbelege nutzt, merkt vom Modul nichts.
 - Liste der Importe: Die Lieferantensuche findet ein nicht ausgewertetes Duplikat auch über den Lieferanten des Originals (#36).
 
+### 1.1.1 (in Arbeit)
+
+- Behoben: Auf der Belegseite eines Mitarbeiters ohne Recht auf die Rechnungsimporte meldete die Browser-Konsole 403-Fehler (USt-ID-Prüfung, Lieferantendetails, Fälligkeit). Die Belegseite ruft diese Prüfungen nicht mehr auf; die Rechnungsprüfung ist unverändert.
+
 ### 1.0.2 — Überarbeitete Importliste, Einstellungen an einer Stelle (Dezember 2026)
 
 - Neu: Liste der Importe überarbeitet. Spalten lassen sich je Benutzer ein- und ausblenden (Dolibarr-Spaltenmenü). Neue Spalten: ID, letzte Änderung (Standardsortierung, neueste oben), Rechnungsdatum, Fälligkeit, Lieferantenrechnung mit Link; ausgeblendet ab Werk: Erstellt durch, Geändert von, Treffergenauigkeit, Erinnerungen, Referenz, Dateiname, Erkennungsmethode, Quelle. Ohne zugeordneten Lieferanten steht der auf der Rechnung erkannte Name da, bei einem nicht ausgewerteten Duplikat der Lieferant des Originals. Filter mit Dolibarr-Datumsauswahl, Status-Mehrfachauswahl und Benutzerauswahl; „Filter zurücksetzen“ funktioniert jetzt. Die Filter-Buttons stehen links oder rechts, wie in Dolibarr eingestellt.

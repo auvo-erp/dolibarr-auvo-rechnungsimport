@@ -27,5 +27,6 @@ if (!empty($viewer['readable'])) {
 		print '<div id="auvorechnungsimport-pdf-viewer" class="auvorechnungsimport-pdf-viewer"><div class="div-table-responsive-no-min marginbottomonly"><div class="center"><iframe class="auvorechnungsimport-review-pdf-frame" src="'.$fileUrl.'" title="'.dol_escape_htmltag($langs->trans('AuvoRechnungsimportOriginalFilename')).'"></iframe></div></div></div>';
 	}
 }
-$ajaxUrls = $reviewView->ajaxUrls;
+// A receipt of an employee has no invoice review: no calls to its endpoints (they need the right to read imports).
+$ajaxUrls = $isReceipt ? array() : $reviewView->ajaxUrls;
 print '</aside><div id="auvorechnungsimport-review-splitter" role="separator" aria-orientation="vertical" aria-label="'.dol_escape_htmltag($langs->trans('AuvoRechnungsimportResizePreview')).'" aria-valuemin="25" aria-valuemax="65" aria-valuenow="40" tabindex="0"></div><main id="auvorechnungsimport-review-form" data-due-date-url="'.dol_escape_htmltag($ajaxUrls['due_date'] ?? '').'" data-supplier-details-url="'.dol_escape_htmltag($ajaxUrls['supplier_details'] ?? '').'" data-identifier-url="'.dol_escape_htmltag($ajaxUrls['identifiers'] ?? '').'" data-invoice-ref-url="'.dol_escape_htmltag($ajaxUrls['invoice_ref'] ?? '').'" data-bank-lookup-url="'.dol_escape_htmltag(auvorechnungsimport_bank_lookup_enabled() ? ($ajaxUrls['bank_lookup'] ?? '') : '').'" data-selected-supplier-is-supplier="'.($reviewView->supplierObject ? (empty($reviewView->supplierObject->fournisseur) ? '0' : '1') : '').'">';
