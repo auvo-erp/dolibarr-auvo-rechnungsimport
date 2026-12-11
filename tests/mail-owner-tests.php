@@ -27,8 +27,8 @@ $users = array(
 $lookup = function ($address) use ($users) {
 	return $users[$address] ?? array();
 };
-$owner = function ($headers) use ($lookup) {
-	return auvorechnungsimport_mail_receipt_owner($headers, $lookup);
+$owner = function ($headers, $bySender = true) use ($lookup) {
+	return auvorechnungsimport_mail_receipt_owner($headers, $lookup, $bySender);
 };
 
 // Header parsing
@@ -55,6 +55,10 @@ check($owner("From: twice@club.de\r\nTo: belege@club.de\r\n") === 0, 'one addres
 check($owner("From: shop@x.de\r\nTo: volker+belege@club.de\r\n") === 11, 'plus address of an employee');
 check($owner("From: shop@x.de\r\nTo: belege@club.de\r\n") === 0, 'no employee: invoice');
 check($owner('') === 0, 'no headers');
+
+// Without the setting only To counts
+check($owner("From: volker@club.de\r\nTo: belege@club.de\r\n", false) === 0, 'sender ignored by default');
+check($owner("From: thomas@club.de\r\nTo: volker@club.de\r\n", false) === 11, 'To still counts by default');
 
 // Trace ID: the Message-ID as it is in the header
 require_once __DIR__.'/../core/lib/auvorechnungsimport_trace.php';

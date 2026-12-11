@@ -699,3 +699,5 @@ AuvoRechnungsimportErrCreateProduct=Product %s could not be created.
 AuvoRechnungsimportErrNewProductLabel=Please enter a label for the new product.
 AuvoRechnungsimportErrNewProductRef=Please enter a reference for the new product.
 AuvoRechnungsimportErrNewProductRefExists=A product with reference %s already exists. Please select it or enter another reference.
+AuvoRechnungsimportExpenseMailBySender=Mails from an employee (sender) as their receipt
+AuvoRechnungsimportExpenseMailBySenderHelp=Off: only the To field counts. On: a mail sent by an employee (sender) becomes their receipt when To names no employee. The sender is easy to forge, and a supplier invoice an employee forwards to the shared address would become a receipt.

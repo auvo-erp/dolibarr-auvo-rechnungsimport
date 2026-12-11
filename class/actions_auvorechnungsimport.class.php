@@ -139,10 +139,10 @@ class ActionsAuvoRechnungsimport extends CommonHookActions
 			return 1;
 		}
 
-		// A mail to or from an employee (To/Cc first, then From): their expense receipt in "My receipts" (#29).
+		// A mail to or from an employee (To; the sender only with the setting; Cc never): their expense receipt in "My receipts" (#29).
 		$receiptOwnerId = 0;
 		if (!$spamFlagged && auvorechnungsimport_expense_enabled() && !empty($parameters['header']) && auvorechnungsimport_has_doc_type_column($this->db)) {
-			$receiptOwnerId = auvorechnungsimport_mail_receipt_owner((string) $parameters['header'], fn ($address) => auvorechnungsimport_expense_users_by_email($this->db, $address));
+			$receiptOwnerId = auvorechnungsimport_mail_receipt_owner((string) $parameters['header'], fn ($address) => auvorechnungsimport_expense_users_by_email($this->db, $address), auvorechnungsimport_expense_mail_by_sender());
 		}
 		$receiptFiles = 0;
 		// Trace ID of every import of this mail: its Message-ID, to find the import from the mail server's message trace.

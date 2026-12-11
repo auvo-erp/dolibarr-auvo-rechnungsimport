@@ -85,14 +85,13 @@ function auvorechnungsimport_mail_address_variants($address)
  * @param string   $headers Raw mail headers
  * @param callable $lookup  function (string $address): array<int,int> ids of active users with that email who may have
  *                          own expense receipts
+ * @param bool     $bySender Also try the sender (From) when To names no single employee
  * @return int
  */
-function auvorechnungsimport_mail_receipt_owner($headers, callable $lookup)
+function auvorechnungsimport_mail_receipt_owner($headers, callable $lookup, $bySender = false)
 {
-	$steps = array(
-		auvorechnungsimport_mail_header_addresses($headers, 'To'),
-		auvorechnungsimport_mail_header_addresses($headers, 'From'),
-	);
+	$steps = array(auvorechnungsimport_mail_header_addresses($headers, 'To'));
+	if ($bySender) $steps[] = auvorechnungsimport_mail_header_addresses($headers, 'From');
 	foreach ($steps as $addresses) {
 		$owners = array();
 		foreach ($addresses as $address) {

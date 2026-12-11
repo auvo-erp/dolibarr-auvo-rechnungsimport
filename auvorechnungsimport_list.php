@@ -332,7 +332,7 @@ if ($expenseMode) {
 	unset($arrayfields['f.ref'], $arrayfields['t.reminder_count'], $arrayfields['t.last_reminder'], $arrayfields['t.supplier_match_confidence']);
 	$arrayfields['s.nom']['label'] = 'AuvoRechnungsimportIssuer';
 }
-if (!auvorechnungsimport_has_trace_id_column($db)) unset($arrayfields['t.trace_id'], $sortExpressions['t.trace_id']);
+if (!auvorechnungsimport_has_trace_id_column($db)) unset($arrayfields['t.trace_id']);
 $arrayfields = dol_sort_array($arrayfields, 'position');
 // Saving the column choice changes a user setting: only from the list form (POST, token checked by Dolibarr).
 if ($_SERVER['REQUEST_METHOD'] === 'POST') include DOL_DOCUMENT_ROOT.'/core/actions_changeselectedfields.inc.php';
@@ -411,6 +411,7 @@ if (in_array(strtolower((string) $db->type), array('mysqli', 'mysql'), true)) {
 	);
 }
 $sortExpressions += $jsonSortExpressions;
+if (!auvorechnungsimport_has_trace_id_column($db)) unset($sortExpressions['t.trace_id']);
 // The supplier column shows the recognized name while no supplier is assigned: sort and search by it too.
 $recognizedSupplierSql = $jsonSortExpressions['supplier_name'] ?? '';
 unset($sortExpressions['supplier_name'], $sortExpressions['duplicate_invoice_id'], $sortExpressions['duplicate_import_id']);

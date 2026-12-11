@@ -699,3 +699,5 @@ AuvoRechnungsimportErrCreateProduct=Artikel %s konnte nicht angelegt werden.
 AuvoRechnungsimportErrNewProductLabel=Für einen neuen Artikel bitte eine Bezeichnung eintragen.
 AuvoRechnungsimportErrNewProductRef=Für einen neuen Artikel bitte eine Referenz eintragen.
 AuvoRechnungsimportErrNewProductRefExists=Es gibt schon einen Artikel mit der Referenz %s. Bitte ihn auswählen oder eine andere Referenz eintragen.
+AuvoRechnungsimportExpenseMailBySender=Mails eines Mitarbeiters (Absender) als dessen Beleg
+AuvoRechnungsimportExpenseMailBySenderHelp=Ohne Haken zählt nur das An-Feld. Mit Haken wird eine Mail, die ein Mitarbeiter schickt (Absender), sein Beleg, wenn das An-Feld keinen Mitarbeiter nennt. Der Absender ist leicht zu fälschen; leitet ein Mitarbeiter eine Lieferantenrechnung an die gemeinsame Adresse, würde sie sonst zum Beleg.
