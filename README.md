@@ -713,6 +713,10 @@ jedes Modul bleibt einzeln installier- und entfernbar.
 
 ## Changelog
 
+### 1.1.1 (in Arbeit)
+
+- Intern: Die Spesenabrechnung liest die Einstellung „Grund bei weggelassenen Positionen“ über die Hilfsdatei der Einstellungen (#17). Ein Test schlägt fehl, wenn Code eine Einstellung `AUVORECHNUNGSIMPORT_*` wieder direkt liest. Verhalten unverändert.
+
 ### 1.1.0 — Spesenbelege von Mitarbeitern (Dezember 2026)
 
 - Neu: Spesenbelege von Mitarbeitern (#29), siehe „Spesenbelege (Mitarbeiter)“: Weiterleiten an Mitarbeiter, „Meine Belege“ mit eigenem Upload, Belegseite mit Spesenart je Position, Übernahme in eine Dolibarr-Spesenabrechnung mit Zusatzfeldern (Art, Titel, Geschäftspartner, Projekt) und Regeln per Trigger. Beide Listen nutzen jetzt das Upload-Formular von Dolibarr. Nach dem Update das Modul einmal deaktivieren und wieder aktivieren.

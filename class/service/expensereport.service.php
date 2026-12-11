@@ -628,7 +628,7 @@ class AuvoRechnungsimportExpenseReportService
 			function ($amount) use ($langs) {
 				return price($amount, 0, $langs, 0, -1, 2);
 			},
-			AuvoRechnungsimportLeftOutLinesService::reasonMode(getDolGlobalString('AUVORECHNUNGSIMPORT_LEFT_OUT_REASON')), $links, $originLines);
+			AuvoRechnungsimportLeftOutLinesService::reasonMode(auvorechnungsimport_setting_text('AUVORECHNUNGSIMPORT_LEFT_OUT_REASON')), $links, $originLines);
 		$error = self::appendToNote($report, $note, '_private', $html);
 		if ($error !== '') return $error;
 		$receipt = $receiptDay.', '.price($gross, 0, $langs, 0, -1, 2, $conf->currency).' ('.$import->ref.')';
