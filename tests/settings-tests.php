@@ -156,4 +156,17 @@ check(auvorechnungsimport_own_company_aliases() === array('Muster GmbH', 'Muster
 $stubSettings['AUVORECHNUNGSIMPORT_OWN_COMPANY_ALIASES'] = 'A\\nB';
 check(auvorechnungsimport_own_company_aliases() === array('A', 'B'), 'a stored literal \\n also separates');
 
+// No code reads a module setting directly (#17): everything goes through the helpers. The descriptor is exempt (its
+// menu conditions are text that Dolibarr evaluates itself).
+$root = dirname(__DIR__);
+$direct = array();
+$iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
+foreach ($iterator as $file) {
+	$path = str_replace('\\', '/', $file->getPathname());
+	if (substr($path, -4) !== '.php' || strpos($path, '/vendor/') !== false || strpos($path, '/tests/') !== false) continue;
+	if (substr($path, -42) === '/core/lib/auvorechnungsimport_settings.php' || strpos($path, '/core/modules/') !== false || preg_match('#/\.#', substr($path, strlen($root)))) continue;
+	if (preg_match("/getDolGlobal[A-Za-z]*\\(\\s*['\"]AUVORECHNUNGSIMPORT_/", (string) file_get_contents($path))) $direct[] = substr($path, strlen($root) + 1);
+}
+check(!$direct, 'no direct read of an AUVORECHNUNGSIMPORT_* setting outside the helper file'.($direct ? ': '.implode(', ', $direct) : ''));
+
 echo "settings-tests: $checks checks passed\n";
