@@ -715,8 +715,11 @@ jedes Modul bleibt einzeln installier- und entfernbar.
 
 ## Changelog
 
-### 1.1.1 (in Arbeit)
+### 1.2.0 (in Arbeit)
 
+- Neu: Der E-Mail-Kollektor ordnet einen Beleg dem Mitarbeiter zu, an dessen Adresse die Mail geht (auch mit +Zusatz), und legt ihn unter „Meine Belege“ ab; nur bei eingeschalteten Spesenbelegen. Die Zuordnung über den Absender ist eine eigene Einstellung (`AUVORECHNUNGSIMPORT_EXPENSE_MAIL_BY_SENDER`, ab Werk aus) (#39).
+- Neu: Verfolgungsnummer (Trace-ID): Importe aus dem E-Mail-Kollektor speichern die `Message-ID` der Mail; sie steht auf der Prüfseite und als ausblendbare, durchsuchbare Spalte in der Liste (#39). Nach dem Update das Modul einmal deaktivieren und wieder aktivieren (neue Spalte `trace_id`).
+- Behoben: Auf der Belegseite eines Mitarbeiters ohne Recht auf die Rechnungsimporte meldete die Browser-Konsole 403-Fehler (USt-ID-Prüfung, Lieferantendetails, Fälligkeit). Die Belegseite ruft diese Prüfungen nicht mehr auf; die Rechnungsprüfung ist unverändert.
 - Intern: Die Spesenabrechnung liest die Einstellung „Grund bei weggelassenen Positionen“ über die Hilfsdatei der Einstellungen (#17). Ein Test schlägt fehl, wenn Code eine Einstellung `AUVORECHNUNGSIMPORT_*` wieder direkt liest. Verhalten unverändert.
 
 ### 1.1.0 — Spesenbelege von Mitarbeitern (Dezember 2026)
@@ -724,10 +727,6 @@ jedes Modul bleibt einzeln installier- und entfernbar.
 - Neu: Spesenbelege von Mitarbeitern (#29), siehe „Spesenbelege (Mitarbeiter)“: Weiterleiten an Mitarbeiter, „Meine Belege“ mit eigenem Upload, Belegseite mit Spesenart je Position, Übernahme in eine Dolibarr-Spesenabrechnung mit Zusatzfeldern (Art, Titel, Geschäftspartner, Projekt) und Regeln per Trigger. Beide Listen nutzen jetzt das Upload-Formular von Dolibarr. Nach dem Update das Modul einmal deaktivieren und wieder aktivieren.
 - Die Zusatzfelder an der Spesenabrechnung, das Script auf ihrer Karte und die Regeln des Triggers gelten nur bei eingeschalteten Spesenbelegen. Wer Spesenabrechnungen ohne Spesenbelege nutzt, merkt vom Modul nichts.
 - Liste der Importe: Die Lieferantensuche findet ein nicht ausgewertetes Duplikat auch über den Lieferanten des Originals (#36).
-
-### 1.1.1 (in Arbeit)
-
-- Behoben: Auf der Belegseite eines Mitarbeiters ohne Recht auf die Rechnungsimporte meldete die Browser-Konsole 403-Fehler (USt-ID-Prüfung, Lieferantendetails, Fälligkeit). Die Belegseite ruft diese Prüfungen nicht mehr auf; die Rechnungsprüfung ist unverändert.
 
 ### 1.0.2 — Überarbeitete Importliste, Einstellungen an einer Stelle (Dezember 2026)
 
