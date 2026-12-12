@@ -7,6 +7,7 @@ require_once DOL_DOCUMENT_ROOT.'/core/class/commonhookactions.class.php';
 require_once DOL_DOCUMENT_ROOT.'/core/lib/files.lib.php';
 require_once __DIR__.'/importedinvoice.class.php';
 require_once __DIR__.'/../core/lib/auvorechnungsimport.lib.php';
+require_once __DIR__.'/../core/lib/auvorechnungsimport_mailowner.php';
 
 class ActionsAuvoRechnungsimport extends CommonHookActions
 {
@@ -138,6 +139,15 @@ class ActionsAuvoRechnungsimport extends CommonHookActions
 			return 1;
 		}
 
+		// A mail to or from an employee (To; the sender only with the setting; Cc never): their expense receipt in "My receipts" (#29).
+		$receiptOwnerId = 0;
+		if (!$spamFlagged && auvorechnungsimport_expense_enabled() && !empty($parameters['header']) && auvorechnungsimport_has_doc_type_column($this->db)) {
+			$receiptOwnerId = auvorechnungsimport_mail_receipt_owner((string) $parameters['header'], fn ($address) => auvorechnungsimport_expense_users_by_email($this->db, $address), auvorechnungsimport_expense_mail_by_sender());
+		}
+		$receiptFiles = 0;
+		// Trace ID of every import of this mail: its Message-ID, to find the import from the mail server's message trace.
+		$traceId = auvorechnungsimport_trace_id_clean(auvorechnungsimport_mail_message_id((string) ($parameters['header'] ?? '')));
+
 		$writtenFiles = array();
 		$queuedFiles = 0;
 		$duplicateFiles = 0;
@@ -147,6 +157,7 @@ class ActionsAuvoRechnungsimport extends CommonHookActions
 			$import->fk_user_creat = !empty($user->id) ? (int) $user->id : 1;
 			$import->original_filename = $file['name'];
 			$import->source = 'emailcollector';
+			$import->trace_id = $traceId !== '' ? $traceId : null;
 			$import->filepath = '';
 			$import->status = $spamFlagged ? ImportedInvoice::STATUS_SPAM_REVIEW : ImportedInvoice::STATUS_QUEUED;
 			if ($spamFlagged) {
@@ -235,8 +246,22 @@ class ActionsAuvoRechnungsimport extends CommonHookActions
 				dol_syslog('AuVo Rechnungsimport Email Collector: could not update import row for '.$file['name'].': '.$this->db->lasterror(), LOG_ERR);
 				return $this->failEmailCollectorImport($langs->trans('AuvoRechnungsimportEmailCreateFailed', $file['name']));
 			}
+			// A duplicate is not assigned: it stays in the invoice import list, marked as duplicate of its original.
+			if ($receiptOwnerId > 0 && (int) $import->status !== ImportedInvoice::STATUS_DUPLICATE) {
+				if (!auvorechnungsimport_set_expense_owner($this->db, $import->id, $receiptOwnerId)) {
+					$this->removeEmailCollectorFiles($writtenFiles);
+					dol_syslog('AuVo Rechnungsimport Email Collector: could not assign receipt '.$file['name'].' to user '.$receiptOwnerId.': '.$this->db->lasterror(), LOG_ERR);
+					return $this->failEmailCollectorImport($langs->trans('AuvoRechnungsimportEmailCreateFailed', $file['name']));
+				}
+				$receiptFiles++;
+			}
 		}
 
+		if ($receiptFiles > 0) {
+			$owner = new User($this->db);
+			$ownerName = $owner->fetch($receiptOwnerId) > 0 ? $owner->getFullName($langs) : (string) $receiptOwnerId;
+			$this->appendEmailCollectorLog($object, $langs->transnoentities('AuvoRechnungsimportEmailReceipts', $receiptFiles, $ownerName));
+		}
 		if ($spamFlagged) {
 			$this->appendEmailCollectorLog($object, $langs->trans('AuvoRechnungsimportEmailSpamHeld', count($files)));
 		} else {

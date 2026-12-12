@@ -12,6 +12,7 @@ print '<table class="border centpercent tableforfield">';
 print '<tr><td class="titlefield">'.$langs->trans('Ref').'</td><td>'.dol_escape_htmltag($object->ref).'</td></tr>';
 print '<tr><td>'.$langs->trans('AuvoRechnungsimportOriginalFilename').'</td><td>'.dol_escape_htmltag($object->original_filename).'</td></tr>';
 print '<tr><td>'.$langs->trans('AuvoRechnungsimportExtractionMethod').'</td><td>'.dol_escape_htmltag($object->extraction_method).'</td></tr>';
+if ((string) $object->trace_id !== '') print '<tr><td>'.$langs->trans('AuvoRechnungsimportTraceId').'</td><td><span class="wordbreak">'.dol_escape_htmltag($object->trace_id).'</span></td></tr>';
 print '<tr><td>'.$langs->trans('Status').'</td><td>'.$object->getLibStatut(1).'</td></tr>';
 print '</table>';
 print '</div>';

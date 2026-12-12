@@ -164,3 +164,63 @@ function auvorechnungsimport_import_expense_owner($db, $importId)
 	$obj = $resql ? $db->fetch_object($resql) : null;
 	return $obj ? (int) $obj->fk_user_expense : 0;
 }
+
+/**
+ * Makes an import the expense receipt of an employee (doc_type expense, fk_user_expense), e.g. after an upload in
+ * "My receipts" or a mail to the employee. Before update_003.sql there is no column: false, nothing is done.
+ *
+ * @param DoliDB $db
+ * @param int    $importId
+ * @param int    $userId
+ * @return bool  false when the update failed
+ */
+function auvorechnungsimport_set_expense_owner($db, $importId, $userId)
+{
+	if (!auvorechnungsimport_has_doc_type_column($db)) return false;
+	return (bool) $db->query("UPDATE ".MAIN_DB_PREFIX."auvorechnungsimport_importedinvoice SET doc_type = '".AUVORECHNUNGSIMPORT_DOC_TYPE_EXPENSE."', fk_user_expense = ".((int) $userId)
+		." WHERE rowid = ".((int) $importId)." AND entity IN (".getEntity('importedinvoice').")");
+}
+
+/**
+ * Active users of this entity with this email who may have own expense receipts (Email Collector, #29).
+ *
+ * @param DoliDB $db
+ * @param string $email
+ * @return array<int,int> user ids
+ */
+function auvorechnungsimport_expense_users_by_email($db, $email)
+{
+	$email = trim((string) $email);
+	if ($email === '' || strpos($email, '@') === false) return array();
+	$resql = $db->query("SELECT rowid FROM ".MAIN_DB_PREFIX."user WHERE statut = 1 AND entity IN (0, ".getEntity('user').")"
+		." AND LOWER(email) = '".$db->escape(strtolower($email))."'");
+	$ids = array();
+	while ($resql && ($obj = $db->fetch_object($resql))) {
+		$candidate = new User($db);
+		if ($candidate->fetch((int) $obj->rowid) <= 0) continue;
+		$candidate->loadRights('auvorechnungsimport');
+		if (!$candidate->hasRight('auvorechnungsimport', 'expense', 'own')) continue;
+		// Dolibarr gives admins every right of a module on activation: an admin counts only with the right from a group.
+		if (!empty($candidate->admin) && !auvorechnungsimport_user_has_group_expense_right($db, (int) $obj->rowid)) continue;
+		$ids[] = (int) $obj->rowid;
+	}
+	return $ids;
+}
+
+/**
+ * Whether one of the user's groups gives the right "own expense receipts".
+ *
+ * @param DoliDB $db
+ * @param int    $userId
+ * @return bool
+ */
+function auvorechnungsimport_user_has_group_expense_right($db, $userId)
+{
+	global $conf;
+	$resql = $db->query("SELECT ugu.fk_user FROM ".MAIN_DB_PREFIX."usergroup_user as ugu"
+		." INNER JOIN ".MAIN_DB_PREFIX."usergroup_rights as ugr ON ugr.fk_usergroup = ugu.fk_usergroup"
+		." INNER JOIN ".MAIN_DB_PREFIX."rights_def as rd ON rd.id = ugr.fk_id"
+		." WHERE ugu.fk_user = ".((int) $userId)." AND rd.module = 'auvorechnungsimport' AND rd.perms = 'expense' AND rd.subperms = 'own'"
+		." AND rd.entity = ".((int) $conf->entity)." AND ugr.entity = ".((int) $conf->entity));
+	return $resql && $db->num_rows($resql) > 0;
+}

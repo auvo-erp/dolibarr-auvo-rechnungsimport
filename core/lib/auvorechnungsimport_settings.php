@@ -27,6 +27,7 @@ function auvorechnungsimport_setting_defaults()
 		'AUVORECHNUNGSIMPORT_AUTOCREATE_SUPPLIER' => 0,
 		'AUVORECHNUNGSIMPORT_BANK_LOOKUP' => 0,
 		'AUVORECHNUNGSIMPORT_EXPENSE_ENABLED' => 0,
+		'AUVORECHNUNGSIMPORT_EXPENSE_MAIL_BY_SENDER' => 0,
 		'AUVORECHNUNGSIMPORT_CHECK_DE_TAX_ID' => 1,
 		'AUVORECHNUNGSIMPORT_REQUIRE_DE_TAX_ID' => 0,
 		'AUVORECHNUNGSIMPORT_OWN_COMPANY_ALIASES' => '',
@@ -178,6 +179,17 @@ function auvorechnungsimport_bank_lookup_enabled()
 function auvorechnungsimport_expense_enabled()
 {
 	return auvorechnungsimport_setting_flag('AUVORECHNUNGSIMPORT_EXPENSE_ENABLED');
+}
+
+/**
+ * Does a mail from an employee (From) become that employee's receipt? Off by default: From is easy to forge, and an
+ * employee forwarding a supplier invoice to the shared address would get it as a receipt.
+ *
+ * @return bool
+ */
+function auvorechnungsimport_expense_mail_by_sender()
+{
+	return auvorechnungsimport_setting_flag('AUVORECHNUNGSIMPORT_EXPENSE_MAIL_BY_SENDER');
 }
 
 /**
