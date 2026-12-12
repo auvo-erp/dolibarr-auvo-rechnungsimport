@@ -119,7 +119,7 @@
 	var dueDateManuallyChanged = false;
 	if (dueDateInput) dueDateInput.addEventListener("input", function () { dueDateManuallyChanged = true; });
 	// Ask the server to apply Dolibarr's payment-term rules whenever the invoice date or term changes.
-	if (reviewFormContainer && dueDateInput && window.jQuery) {
+	if (reviewFormContainer && reviewFormContainer.dataset.dueDateUrl && dueDateInput && window.jQuery) {
 		var dueRequest = 0;
 		jQuery(document).on("change", "#cond_reglement_id, #auvorechnungsimport-invoice-date", function () {
 			if (dueDateManuallyChanged) return;
@@ -380,6 +380,7 @@
 		}
 		// PHP already rendered the initially selected partner; only fetch when the selection changes.
 		if (!selectionChanged && Array.prototype.some.call(cells, function (cell) { return cell.textContent.trim() !== ""; })) return;
+		if (!reviewFormContainer.dataset.supplierDetailsUrl) return;
 		var form = supplierSelect.form;
 		var token = form ? form.querySelector('input[name="token"]') : null;
 		var payload = new URLSearchParams();
@@ -1015,6 +1016,7 @@
 		if (!vatValue) setIdentifierStatus(vatValidationStatus, vatInput, null, "", "");
 		if (!ibanValue) setIdentifierStatus(ibanValidationStatus, bankIbanInput, null, "", "");
 		if (!vatValue && !ibanValue) return;
+		if (!reviewFormContainer || !reviewFormContainer.dataset.identifierUrl) return;
 		var form = (vatInput && vatInput.form) || (bankIbanInput && bankIbanInput.form);
 		var token = form && form.querySelector('[name="token"]');
 		if (!token) return;
