@@ -13,6 +13,10 @@
  * for a partner the user may not see).
  */
 $res = 0;
+// Web root known to Apache; also works when this module is mounted as a symlink or junction.
+if (!$res && !empty($_SERVER["CONTEXT_DOCUMENT_ROOT"])) {
+	$res = @include $_SERVER["CONTEXT_DOCUMENT_ROOT"]."/main.inc.php";
+}
 if (!$res && file_exists("../../../main.inc.php")) $res = @include "../../../main.inc.php";
 if (!$res) die('main.inc.php not found');
 

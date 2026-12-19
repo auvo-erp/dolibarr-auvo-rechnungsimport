@@ -2992,11 +2992,11 @@ function auvorechnungsimport_queue_start()
 	if (DIRECTORY_SEPARATOR === '\\') {
 		// `start` itself detaches; nesting another cmd /C can report success
 		// without launching the child process on Windows.
-		$cmd = 'start "" /B '.escapeshellarg($php).' '.escapeshellarg($script).' '.((int) $conf->entity).' >NUL 2>&1';
+		$cmd = 'start "" /B '.escapeshellarg($php).' '.escapeshellarg($script).' '.((int) $conf->entity).' '.escapeshellarg(DOL_DOCUMENT_ROOT).' >NUL 2>&1';
 	} else {
 		// setsid + all streams redirected: fully detached from the web server
 		// process, so the request returns immediately and the worker survives it.
-		$cmd = (is_executable('/usr/bin/setsid') ? '/usr/bin/setsid ' : 'nohup ').escapeshellarg($php).' '.escapeshellarg($script).' '.((int) $conf->entity).' > /dev/null 2>&1 < /dev/null &';
+		$cmd = (is_executable('/usr/bin/setsid') ? '/usr/bin/setsid ' : 'nohup ').escapeshellarg($php).' '.escapeshellarg($script).' '.((int) $conf->entity).' '.escapeshellarg(DOL_DOCUMENT_ROOT).' > /dev/null 2>&1 < /dev/null &';
 	}
 	exec($cmd, $output, $retval);
 	if ($retval !== 0) {
