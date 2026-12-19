@@ -9,7 +9,8 @@
  *
  * Background worker: analyses all queued supplier invoice imports.
  * Started detached by the upload (auvorechnungsimport_queue_start()); can also be
- * run by hand or from cron:  php process_queue.php [entity]
+ * run by hand or from cron:  php process_queue.php [entity] [htdocs]
+ * htdocs is only needed if this module is mounted as a symlink or junction.
  */
 
 if (php_sapi_name() !== 'cli') {
@@ -29,7 +30,12 @@ if ($entity > 1) {
 }
 
 $res = 0;
-foreach (array(__DIR__.'/../../../master.inc.php', __DIR__.'/../../../../master.inc.php', __DIR__.'/../../../../htdocs/master.inc.php') as $candidate) {
+$candidates = array(__DIR__.'/../../../master.inc.php', __DIR__.'/../../../../master.inc.php', __DIR__.'/../../../../htdocs/master.inc.php');
+// PHP resolves a symlink or junction, so the upload passes its htdocs directory.
+if (!empty($argv[2])) {
+	array_unshift($candidates, $argv[2].'/master.inc.php');
+}
+foreach ($candidates as $candidate) {
 	if (!$res && file_exists($candidate)) {
 		$res = @include $candidate;
 	}
