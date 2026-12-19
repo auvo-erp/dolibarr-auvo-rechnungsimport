@@ -31,6 +31,7 @@ if (!$res) {
 require_once DOL_DOCUMENT_ROOT.'/core/lib/files.lib.php';
 require_once DOL_DOCUMENT_ROOT.'/societe/class/societe.class.php';
 require_once __DIR__.'/class/importedinvoice.class.php';
+require_once __DIR__.'/class/service/expensereport.service.php';
 require_once __DIR__.'/core/lib/auvorechnungsimport.lib.php';
 
 $langs->loadLangs(array('auvorechnungsimport@auvorechnungsimport', 'companies', 'bills', 'other'));
@@ -612,6 +613,7 @@ $listSuppliers = array();
 $listInvoiceRefs = array();
 $listReminders = array();
 $listExpenseOwners = array();
+$listReleasable = array(); // taken receipts whose report lines were deleted (#41 K)
 if ($resql) {
 	while ($row = $db->fetch_object($resql)) {
 		$rec = new ImportedInvoice($db);
@@ -624,6 +626,10 @@ if ($resql) {
 		$listReminders[$rec->id] = array('count' => (int) $row->reminder_count, 'last' => $row->last_reminder ? $db->jdate($row->last_reminder) : '');
 		$listExpenseOwners[$rec->id] = auvorechnungsimport_normalize_doc_type((string) ($row->doc_type ?? '')) === AUVORECHNUNGSIMPORT_DOC_TYPE_EXPENSE ? (int) ($row->fk_user_expense ?? 0) : 0;
 		$records[] = $rec;
+		// The same rule and rights as the button on the receipt page.
+		if ($shown('t.status') && (int) ($row->fk_expensereport ?? 0) > 0 && AuvoRechnungsimportExpenseReportService::mayRelease($user, (int) ($row->fk_user_expense ?? 0))) {
+			$listReleasable[$rec->id] = AuvoRechnungsimportExpenseReportService::releasable($db, $rec, (int) $row->fk_expensereport);
+		}
 	}
 }
 // A duplicate that was never analysed has no supplier and no recognized name: show the supplier of the existing
@@ -718,7 +724,8 @@ if ($records) {
 		}
 		if ($shown('t.reminder_count')) print '<td class="center">'.($listReminders[$rec->id]['count'] ?: '').'</td>';
 		if ($shown('t.last_reminder')) print '<td>'.dol_print_date($listReminders[$rec->id]['last'], 'dayhour').'</td>';
-		if ($shown('t.status')) print '<td class="right">'.(!$expenseMode && !empty($listExpenseOwners[$rec->id]) ? $langs->trans('AuvoRechnungsimportAtEmployee').'<br>'.$listUser($listExpenseOwners[$rec->id]) : $rec->getLibStatut(1)).'</td>';
+		if ($shown('t.status')) print '<td class="right">'.(!$expenseMode && !empty($listExpenseOwners[$rec->id]) ? $langs->trans('AuvoRechnungsimportAtEmployee').'<br>'.$listUser($listExpenseOwners[$rec->id]) : $rec->getLibStatut(1))
+			.(empty($listReleasable[$rec->id]) ? '' : '<br><a class="small" href="'.dol_buildpath('/auvorechnungsimport/auvorechnungsimport_card.php', 1).'?id='.(int) $rec->id.'">'.img_warning('').' '.$langs->trans('AuvoRechnungsimportLinesDeleted').'</a>').'</td>';
 		if (!$selectorLeft) print '<td></td>';
 		print '</tr>';
 	}

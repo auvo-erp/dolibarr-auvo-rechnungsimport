@@ -725,6 +725,7 @@ jedes Modul bleibt einzeln installier- und entfernbar.
 - Behoben: Auf der Belegseite eines Mitarbeiters ohne Recht auf die Rechnungsimporte meldete die Browser-Konsole 403-Fehler (USt-ID-Prüfung, Lieferantendetails, Fälligkeit). Die Belegseite ruft diese Prüfungen nicht mehr auf; die Rechnungsprüfung ist unverändert.
 - Intern: Die Spesenabrechnung liest die Einstellung „Grund bei weggelassenen Positionen“ über die Hilfsdatei der Einstellungen (#17). Ein Test schlägt fehl, wenn Code eine Einstellung `AUVORECHNUNGSIMPORT_*` wieder direkt liest. Verhalten unverändert.
 - Behoben: Ist das Modul als Symlink oder Junction eingebunden, finden die Seiten (unter Apache mit `htdocs` als Webroot) und der beim Upload gestartete Hintergrund-Worker Dolibarr wieder. Wird der Worker von Hand oder per Cron gestartet, ist `htdocs` als zweites Argument anzugeben: `php scripts/process_queue.php 1 /pfad/zu/htdocs`.
+- Behoben: Wurden alle Positionen eines Belegs aus der Spesenabrechnung gelöscht, blieb der Beleg „übernommen“. Die Belegseite weist jetzt darauf hin und kann ihn wieder öffnen (die Liste markiert ihn mit „Positionen gelöscht“); die nicht mehr verwendete Kopie in der Abrechnung wird dabei entfernt. Gilt für Belege, die ab dieser Version übernommen werden (#41 K).
 
 ### 1.1.0 — Spesenbelege von Mitarbeitern (Dezember 2026)
 
