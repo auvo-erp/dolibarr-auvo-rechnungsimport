@@ -419,7 +419,7 @@ class AuvoRechnungsimportExpenseReportService
 		if (!$lines) return $fail('AuvoRechnungsimportReportNoLines');
 		$hospitalityRefusal = self::hospitalityRefusal($extracted);
 		if ($hospitalityRefusal !== '') return $fail($hospitalityRefusal);
-		$source = DOL_DATA_ROOT.'/auvorechnungsimport/'.$import->filepath;
+		$source = self::sourcePath($import);
 		if ((string) $import->filepath === '' || !is_file($source)) return $fail('ErrorFileNotFound');
 
 		$report = new ExpenseReport($db);
@@ -449,24 +449,44 @@ class AuvoRechnungsimportExpenseReportService
 		$dir = $name = '';
 		$ecmId = 0;
 		if ($error === '') {
-			$dir = $conf->expensereport->dir_output.'/'.dol_sanitizeFileName($report->ref);
-			$name = dol_sanitizeFileName(basename((string) $import->filepath));
-			if (file_exists($dir.'/'.$name)) $name = $import->id.'_'.$name;
-			$copied = dol_mkdir($dir) >= 0 && dol_copy($source, $dir.'/'.$name, '0', 0) > 0;
-			if ($copied) $ecmId = addFileIntoDatabaseIndex($dir, $name, $source, 'uploaded', 0, $report);
-			if ($ecmId <= 0) $error = 'ErrorFailToCopyFile';
+			$dir = self::reportDir($report);
+			// The same content already in the report (the receipt was taken and opened again): use that file.
+			foreach (self::receiptFiles($db, (int) $report->id, $source) as $id => $existing) {
+				// The index may be older than the file (overwritten under the same name): compare the content itself.
+				if (is_file($dir.'/'.$existing) && md5_file($dir.'/'.$existing) === md5_file($source)) {
+					$ecmId = $id;
+					break;
+				}
+			}
+			if ($ecmId <= 0) {
+				$base = dol_sanitizeFileName(basename((string) $import->filepath));
+				$name = $base;
+				for ($n = 1; file_exists($dir.'/'.$name); $n++) $name = $import->id.($n > 1 ? '_'.$n : '').'_'.$base;
+				$copied = dol_mkdir($dir) >= 0 && dol_copy($source, $dir.'/'.$name, '0', 0) > 0;
+				if ($copied) $ecmId = addFileIntoDatabaseIndex($dir, $name, $source, 'uploaded', 0, $report);
+				if ($ecmId <= 0) $error = 'ErrorFailToCopyFile';
+			}
 		}
+		$lineIds = array();
 		foreach ($lines as $line) {
 			if ($error !== '') break;
 			// The project of the header on each line (the trigger EXPENSE_REPORT_DET_CREATE does it for lines added in Dolibarr).
 			// A late receipt is flagged on the line; the details (settled report, receipt date) are in the private note.
 			$comment = $late ? trim($line['comment'].' '.$langs->transnoentitiesnoconv('AuvoRechnungsimportReportNoteFlag')) : $line['comment'];
-			if ($report->addline(1, $line['gross'], $line['fee_type'], $line['vat_rate'], dol_stringtotime($date.' 12:00:00', 0), $comment, (int) ($report->array_options['options_auvori_project'] ?? 0), 0, 0, (int) $ecmId) <= 0) $error = $report->error ?: 'ErrorRecordNotSaved';
+			$lineId = $report->addline(1, $line['gross'], $line['fee_type'], $line['vat_rate'], dol_stringtotime($date.' 12:00:00', 0), $comment, (int) ($report->array_options['options_auvori_project'] ?? 0), 0, 0, (int) $ecmId);
+			if ($lineId <= 0) $error = $report->error ?: 'ErrorRecordNotSaved';
+			else $lineIds[] = (int) $lineId;
 		}
 		if ($error === '') $error = self::appendNote($report, $langs, $import, $extracted, $late, $date, array_sum(array_column($lines, 'gross')));
 		if ($error === '') {
+			// The lines of this receipt: it can be opened again once none of them exists any more (releasable()).
+			$stored = $import->getExtractedData();
+			$stored['expense_report_lines'] = $lineIds;
+			// The file this take created (0: an existing one is used), removed again when the receipt is reopened.
+			$stored['expense_report_file'] = $copied ? (int) $ecmId : 0;
+			$data = auvorechnungsimport_encode_extracted($stored, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 			// Guarded: still the user's own open receipt, not taken into a report yet.
-			$error = AuvoRechnungsimportExpenseForwardService::guardedUpdate($db, $import, $user, "status = ".ImportedInvoice::STATUS_IMPORTED.", fk_expensereport = ".((int) $report->id),
+			$error = AuvoRechnungsimportExpenseForwardService::guardedUpdate($db, $import, $user, "status = ".ImportedInvoice::STATUS_IMPORTED.", fk_expensereport = ".((int) $report->id).", extracted_data = '".$db->escape($data)."'",
 				"doc_type = '".AUVORECHNUNGSIMPORT_DOC_TYPE_EXPENSE."' AND fk_user_expense = ".((int) $user->id)." AND fk_expensereport IS NULL");
 		}
 		if ($error !== '') {
@@ -477,6 +497,171 @@ class AuvoRechnungsimportExpenseReportService
 		$db->commit();
 		$import->status = ImportedInvoice::STATUS_IMPORTED;
 		return array('report_id' => (int) $report->id, 'error' => '');
+	}
+
+	/**
+	 * @param object $import
+	 * @return string Absolute path of the import's file
+	 */
+	private static function sourcePath($import)
+	{
+		return DOL_DATA_ROOT.'/auvorechnungsimport/'.$import->filepath;
+	}
+
+	/**
+	 * @param ExpenseReport $report
+	 * @return string Document folder of the report
+	 */
+	private static function reportDir($report)
+	{
+		global $conf;
+		return $conf->expensereport->dir_output.'/'.dol_sanitizeFileName($report->ref);
+	}
+
+	/**
+	 * @param DoliDB $db
+	 * @param int    $reportId
+	 * @return array<int,int>|null Lines of the report: id => fk_ecm_files; null on a query error
+	 */
+	private static function reportLineFiles($db, $reportId)
+	{
+		$resql = $db->query("SELECT rowid, fk_ecm_files FROM ".MAIN_DB_PREFIX."expensereport_det WHERE fk_expensereport = ".((int) $reportId));
+		if (!$resql) return null;
+		$lines = array();
+		while ($obj = $db->fetch_object($resql)) $lines[(int) $obj->rowid] = (int) $obj->fk_ecm_files;
+		return $lines;
+	}
+
+	/**
+	 * Files of the report with the content of the receipt (the ECM index keeps the MD5 in "label").
+	 *
+	 * @param DoliDB $db
+	 * @param int    $reportId
+	 * @param string $source   Absolute path of the import's file
+	 * @return array<int,string> ECM id => file name
+	 */
+	private static function receiptFiles($db, $reportId, $source)
+	{
+		$files = array();
+		if (!is_file($source)) return $files;
+		$resql = $db->query("SELECT rowid, filename FROM ".MAIN_DB_PREFIX."ecm_files WHERE src_object_type = 'expensereport' AND src_object_id = ".((int) $reportId)
+			." AND label = '".$db->escape(md5_file($source))."'");
+		while ($resql && ($obj = $db->fetch_object($resql))) $files[(int) $obj->rowid] = (string) $obj->filename;
+		return $files;
+	}
+
+	/**
+	 * Whether all lines the receipt was taken with are gone from the report. Without stored lines (taken before they
+	 * were stored) it stays taken.
+	 *
+	 * @param array<int,int> $takenLineIds  Lines added by attach()
+	 * @param array<int,int> $reportLineIds Lines of the report
+	 * @return bool
+	 */
+	public static function receiptGone(array $takenLineIds, array $reportLineIds)
+	{
+		return $takenLineIds && !array_intersect($takenLineIds, $reportLineIds);
+	}
+
+	/**
+	 * Who may open a taken receipt again: the accounting, or its employee.
+	 *
+	 * @param User $user
+	 * @param int  $ownerId Employee of the receipt
+	 * @return bool
+	 */
+	public static function mayRelease($user, $ownerId)
+	{
+		return $user->hasRight('auvorechnungsimport', 'imports', 'write')
+			|| ((int) $ownerId === (int) $user->id && $user->hasRight('auvorechnungsimport', 'expense', 'own'));
+	}
+
+	/**
+	 * Takes receipts of a report back to their open status (ready when the supplier is known, else needs review):
+	 * all of them (report deleted or cancelled, see the trigger) or one import.
+	 *
+	 * @param DoliDB $db
+	 * @param User   $user
+	 * @param int    $reportId
+	 * @param int    $importId 0 = every receipt of the report
+	 * @return int Reopened receipts, -1 on error
+	 */
+	public static function reopenReceipts($db, $user, $reportId, $importId = 0)
+	{
+		$sql = "UPDATE ".MAIN_DB_PREFIX."auvorechnungsimport_importedinvoice SET fk_expensereport = NULL, fk_user_modif = ".((int) $user->id)
+			.", status = CASE WHEN fk_soc > 0 THEN ".ImportedInvoice::STATUS_MATCHED." ELSE ".ImportedInvoice::STATUS_NEEDS_REVIEW." END"
+			." WHERE fk_expensereport = ".((int) $reportId)." AND status = ".ImportedInvoice::STATUS_IMPORTED;
+		if ($importId > 0) $sql .= " AND rowid = ".((int) $importId)." AND entity IN (".getEntity('importedinvoice').")";
+		$resql = $db->query($sql);
+		return $resql ? (int) $db->affected_rows($resql) : -1;
+	}
+
+	/**
+	 * A taken receipt whose lines were deleted from a draft or refused report (the delete trigger of Dolibarr
+	 * does not know the line, so this is checked when the receipt is shown).
+	 *
+	 * @param DoliDB $db
+	 * @param object $import
+	 * @param int    $reportId
+	 * @return bool
+	 */
+	public static function releasable($db, $import, $reportId)
+	{
+		require_once DOL_DOCUMENT_ROOT.'/expensereport/class/expensereport.class.php';
+		if ((int) $reportId <= 0 || (int) $import->status !== ImportedInvoice::STATUS_IMPORTED) return false;
+		$resql = $db->query("SELECT fk_statut FROM ".MAIN_DB_PREFIX."expensereport WHERE rowid = ".((int) $reportId)." AND entity IN (".getEntity('expensereport').")");
+		$report = $resql ? $db->fetch_object($resql) : null;
+		if (!$report || !in_array((int) $report->fk_statut, array(ExpenseReport::STATUS_DRAFT, ExpenseReport::STATUS_REFUSED), true)) return false;
+
+		$reportLines = self::reportLineFiles($db, $reportId);
+		if ($reportLines === null) return false;
+		$takenLineIds = array_map('intval', (array) ($import->getExtractedData()['expense_report_lines'] ?? array()));
+		return self::receiptGone($takenLineIds, array_keys($reportLines));
+	}
+
+	/**
+	 * Opens a releasable receipt again (same status as when its report is deleted).
+	 *
+	 * @param DoliDB $db
+	 * @param User   $user
+	 * @param object $import
+	 * @param int    $reportId
+	 * @return string '' or an error key
+	 */
+	public static function release($db, $user, $import, $reportId)
+	{
+		if (!self::releasable($db, $import, $reportId)) return 'AuvoRechnungsimportReleaseReceiptRefused';
+		if (self::reopenReceipts($db, $user, $reportId, (int) $import->id) < 1) return 'ErrorRecordNotSaved';
+		self::removeCopy($db, $import, $reportId);
+		return '';
+	}
+
+	/**
+	 * Removes the file the take created from the report, so taking the receipt again does not pile up copies. A file
+	 * a line still uses stays, as does any file the module did not create.
+	 *
+	 * @param DoliDB $db
+	 * @param object $import
+	 * @param int    $reportId
+	 * @return void
+	 */
+	private static function removeCopy($db, $import, $reportId)
+	{
+		require_once DOL_DOCUMENT_ROOT.'/core/lib/files.lib.php';
+		require_once DOL_DOCUMENT_ROOT.'/expensereport/class/expensereport.class.php';
+		$fileId = (int) ($import->getExtractedData()['expense_report_file'] ?? 0);
+		$reportLines = self::reportLineFiles($db, $reportId);
+		if ($fileId <= 0 || $reportLines === null || in_array($fileId, $reportLines, true)) return;
+		$report = new ExpenseReport($db);
+		if ($report->fetch((int) $reportId) <= 0) return;
+		$resql = $db->query("SELECT filename FROM ".MAIN_DB_PREFIX."ecm_files WHERE rowid = ".$fileId." AND src_object_type = 'expensereport' AND src_object_id = ".((int) $reportId));
+		$file = $resql ? $db->fetch_object($resql) : null;
+		if (!$file) return;
+		$path = self::reportDir($report).'/'.$file->filename;
+		// dol_delete_file() removes the entry in the file index too.
+		$source = self::sourcePath($import);
+		// Only while it still is the receipt: not a file uploaded over it under the same name.
+		if (is_file($path) && is_file($source) && md5_file($path) === md5_file($source)) dol_delete_file($path, 1);
 	}
 
 	/**

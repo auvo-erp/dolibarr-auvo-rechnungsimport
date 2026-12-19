@@ -9,6 +9,7 @@
 /** @var User $user */
 /** @var DoliDB $db */
 /** @var int $receiptReportId */
+/** @var bool $receiptReleasable */
 if ($object->status == ImportedInvoice::STATUS_IMPORTED && !empty($receiptReportId)) {
 	// A receipt taken into an expense report (#29).
 	require_once DOL_DOCUMENT_ROOT.'/expensereport/class/expensereport.class.php';
@@ -16,6 +17,11 @@ if ($object->status == ImportedInvoice::STATUS_IMPORTED && !empty($receiptReport
 	print '<div class="info">'.$langs->trans('AuvoRechnungsimportReportTaken').' ';
 	if ($receiptReport->fetch((int) $receiptReportId) > 0) print $receiptReport->getNomUrl(1).' '.$receiptReport->getLibStatut(5);
 	print '</div>';
+	if (!empty($receiptReleasable)) {
+		print '<div class="warning">'.$langs->trans('AuvoRechnungsimportReceiptUnused').' ';
+		print auvorechnungsimport_post_action_button($_SERVER['PHP_SELF'].'?id='.(int) $object->id, 'releasereceipt', $langs->trans('AuvoRechnungsimportReleaseReceiptBtn'), 'button smallpaddingimp', array(), $langs->trans('AuvoRechnungsimportReleaseReceiptPrompt'));
+		print '</div>';
+	}
 } elseif ($object->status == ImportedInvoice::STATUS_IMPORTED && $object->fk_facture_fourn > 0) {
 	$invoice = $statusView->invoice;
 	print '<div class="info">'.$langs->trans('AuvoRechnungsimportAlreadyImported').' ';

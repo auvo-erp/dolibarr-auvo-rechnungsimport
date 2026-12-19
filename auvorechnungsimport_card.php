@@ -51,7 +51,7 @@ $action = GETPOST('action', 'aZ09');
 $isReceipt = $id > 0 && auvorechnungsimport_import_doc_type($db, $id) === AUVORECHNUNGSIMPORT_DOC_TYPE_EXPENSE;
 if ($isReceipt) {
 	if (!auvorechnungsimport_expense_enabled() || !auvorechnungsimport_user_can_view_import($db, $user, $id)) accessforbidden();
-	if (!in_array($action, array('', 'delete', 'confirm_delete', 'forward', 'confirm_forward', 'giveback', 'savereceipt', 'attachreport', 'reprocess'), true)) accessforbidden('Not available for an expense receipt');
+	if (!in_array($action, array('', 'delete', 'confirm_delete', 'forward', 'confirm_forward', 'giveback', 'savereceipt', 'attachreport', 'releasereceipt', 'reprocess'), true)) accessforbidden('Not available for an expense receipt');
 } else {
 	AuvoRechnungsimportInvoiceCardController::requireReadPermission($user);
 }
@@ -849,6 +849,17 @@ if ($action == 'confirm_forward' && GETPOST('confirm') == 'yes') {
 	setEventMessages($langs->trans($forwardRefusal), null, 'errors');
 }
 $receiptReportId = $isReceipt ? auvorechnungsimport_import_expense_report($db, $object->id) : 0;
+// A receipt whose lines were deleted from the report can be opened again, by its employee or the accounting.
+$mayReleaseReceipt = $receiptReportId > 0 && AuvoRechnungsimportExpenseReportService::mayRelease($user, $receiptOwnerId);
+if ($action === 'releasereceipt' && $mayReleaseReceipt) {
+	auvorechnungsimport_check_token();
+	$releaseError = AuvoRechnungsimportExpenseReportService::release($db, $user, $object, $receiptReportId);
+	if ($releaseError === '') setEventMessages($langs->trans('AuvoRechnungsimportReceiptReleased'), null, 'mesgs');
+	else setEventMessages($langs->trans($releaseError), null, 'errors');
+	header('Location: '.$_SERVER['PHP_SELF'].'?id='.$object->id);
+	exit;
+}
+$receiptReleasable = $mayReleaseReceipt && AuvoRechnungsimportExpenseReportService::releasable($db, $object, $receiptReportId);
 // Save a receipt (#29): its employee's fields and line corrections only. The lines are read with the review parser;
 // applyLines() takes only the line fields an employee may change (product and mapping stay as stored).
 // attachreport saves the same way, then takes the receipt into an expense report (AuvoRechnungsimportExpenseReportService).

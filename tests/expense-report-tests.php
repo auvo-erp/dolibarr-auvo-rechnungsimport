@@ -112,5 +112,11 @@ check($S::lateRefusal('2026-11-14', '2026-12-01', '2026-12-31', false) === '', '
 check($S::lateRefusal('2026-11-14', '2026-12-01', '2026-12-31', true) === 'AuvoRechnungsimportReportLateBlocked', 'refused when Dolibarr blocks lines outside the period');
 check($S::lateRefusal('2026-12-02', '2026-12-01', '2026-12-31', true) === '', 'a date inside the period is never refused');
 
+// receiptGone(): the stored lines decide, not files or their ticks.
+check($S::receiptGone(array(3, 4), array(4, 9)) === false, 'one of its lines is left');
+check($S::receiptGone(array(3, 4), array(9)) === true, 'its lines are deleted');
+check($S::receiptGone(array(3), array()) === true, 'the report has no lines at all');
+check($S::receiptGone(array(), array()) === false, 'taken before the lines were stored: stays taken');
+
 echo $failures ? "expense-report-tests: $failures of $checks checks FAILED\n" : "expense-report-tests: $checks checks passed\n";
 exit($failures ? 1 : 0);

@@ -70,9 +70,6 @@ class InterfaceAuvoRechnungsimportTriggers extends DolibarrTriggers
 		// its supplier is known, else needs review. Before update_004.sql there is no column and nothing to do.
 		$resql = $this->db->query("SELECT 1 FROM ".MAIN_DB_PREFIX."auvorechnungsimport_importedinvoice WHERE fk_expensereport = ".((int) $object->id).$this->db->plimit(1));
 		if (!$resql || !$this->db->num_rows($resql)) return 0;
-		$sql = "UPDATE ".MAIN_DB_PREFIX."auvorechnungsimport_importedinvoice SET fk_expensereport = NULL, fk_user_modif = ".((int) $user->id)
-			.", status = CASE WHEN fk_soc > 0 THEN ".ImportedInvoice::STATUS_MATCHED." ELSE ".ImportedInvoice::STATUS_NEEDS_REVIEW." END"
-			." WHERE fk_expensereport = ".((int) $object->id)." AND status = ".ImportedInvoice::STATUS_IMPORTED;
-		return $this->db->query($sql) ? 1 : -1;
+		return AuvoRechnungsimportExpenseReportService::reopenReceipts($this->db, $user, (int) $object->id) < 0 ? -1 : 1;
 	}
 }
