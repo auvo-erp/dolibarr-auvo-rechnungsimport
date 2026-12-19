@@ -363,7 +363,7 @@ function auvorechnungsimport_parse_fields($text)
 	// Telekom) group the number with spaces: further groups are taken only when they
 	// are digits, so "115-IN01201597 vom 27.11.2026 Seite 2" stops after the number.
 	// A short letter prefix ("RE 2026 0042") is allowed, but not a word like "vom".
-	if (preg_match('/(?:Rechnung(?:s)?[ \t]*-?Nr\.?|Rechnungsnummer|Beleg(?:s)?[ \t]*-?Nr\.?|Belegnummer|Invoice\s*No\.?|Facture\s*n[°o]\.?|N[°o]\s*de\s*facture)[ \t]*[:.]?[ \t]*((?:(?!(?:vom|von|der|des|dem|am|und|zur|date|du)\b)[A-Za-z]{1,5}[ \t]+)?[A-Za-z0-9][A-Za-z0-9.\-\/]*[0-9][A-Za-z0-9.\-\/]*(?:[ \t]+[0-9]{2,}(?![.\/]\d)){0,4})/iu', $text, $m)) {
+	if (preg_match('/(?:Rechnung(?:s)?[ \t]*-?Nr\.?|Rechnungs-?Nummer|Beleg(?:s)?[ \t]*-?Nr\.?|Belegnummer|Invoice\s*No\.?|Facture\s*n[°o]\.?|N[°o]\s*de\s*facture)[ \t]*[:.]?[ \t]*((?:(?!(?:vom|von|der|des|dem|am|und|zur|date|du)\b)[A-Za-z]{1,5}[ \t]+)?[A-Za-z0-9][A-Za-z0-9.\-\/]*[0-9][A-Za-z0-9.\-\/]*(?:[ \t]+[0-9]{2,}(?![.\/]\d)){0,4})/iu', $text, $m)) {
 		$result['invoice_ref'] = trim($m[1]);
 	}
 	// Invoice number as the document title ("Rechnung RE2026-0042") without a label such as "Nr.": the line may hold
@@ -401,11 +401,14 @@ function auvorechnungsimport_parse_fields($text)
 	$amountToken = '[0-9]{1,3}(?:[.\s][0-9]{3})*(?:[,.][0-9]{2}|[,.]\s*[-–—]{1,2})';
 	// Total amount labels can be separated from the amount by a currency name
 	// or wording such as "Betrag von".
-	if (preg_match('/(?:Gesamtbetrag|Gesamtpreis|Gesamtsumme|Bruttosumme|Summe\s*brutto|Rechnungsbetrag|Rechnungswert|Rechnungsendbetrag|Bruttorechnungswert|Endbetrag|Endsumme|Zahlbetrag|Betrag\s+von|Zu\s*zahlen(?:der\s*Betrag)?|Total\s*TTC|Total\s*à\s*payer|Total\s*due|Montant\s*total)[^\d\n]{0,40}('.$amountToken.')/iu', $text, $m)) {
+	if (preg_match('/(?:Gesamtbetrag|Gesamtpreis|Gesamtsumme|Bruttosumme|Summe\s*brutto|(?<!Netto)(?<!Netto[- ])Rechnungsbetrag|Rechnungswert|Rechnungsendbetrag|Bruttorechnungswert|Endbetrag|Endsumme|Zahlbetrag|Betrag\s+von|Zu\s*zahlen(?:der\s*Betrag)?|Total\s*TTC|Total\s*à\s*payer|Total\s*due|Montant\s*total)[^\d\n]{0,40}('.$amountToken.')/iu', $text, $m)) {
 		$result['amount_ttc'] = auvorechnungsimport_parse_amount($m[1]);
 	}
 	// Net total - only used to cross-check detected invoice lines.
 	if (preg_match('/(?:Netto[- ]?(?:Gesamtwert|Gesamtbetrag|betrag|summe|wert|Warenwert)|Nettosumme|Summe\s*netto|Gesamt\s*netto|Zwischensumme\s*\(\s*netto\s*\)|Warenwert(?!\s*\(\s*brutto\s*\))(?:\s*netto)?|Total\s*HT|Montant\s*HT|Net\s*(?:amount|total)|Subtotal|Netto(?=\s*:))[^\d\n]{0,40}?('.$amountToken.')/iu', $text, $m)) {
+		$result['amount_ht'] = auvorechnungsimport_parse_amount($m[1]);
+	} elseif (preg_match('/Netto[- ]?Rechnungsbetrag[ \t]*:?[ \t]*(?:(?:in[ \t]+)?(?:EUR|€)[ \t]*)?(?:\d{1,2}(?:,\d+)?[ \t]*%[ \t]+)?('.$amountToken.')/iu', $text, $m)) {
+		// Table row "Nettorechnungsbetrag   19 %   778,64": the rate stands between label and amount.
 		$result['amount_ht'] = auvorechnungsimport_parse_amount($m[1]);
 	}
 	// If no separate net total is printed, sum taxable bases from the VAT
@@ -1797,7 +1800,98 @@ function auvorechnungsimport_parse_text_lines($text)
 		$lastIndent = strlen($row) - strlen(ltrim($row));
 	}
 
-	return $lines;
+	return !empty($lines) ? $lines : auvorechnungsimport_parse_rate_total_lines($rows);
+}
+
+/**
+ * Fallback for tables without a unit price column (telecom invoices):
+ * "[qty] label   19 %   518,0000". Such a row has no arithmetic of its own, so
+ * the rows are only taken if their sum is printed as an amount elsewhere on the
+ * invoice. A wrapped label continues on the next row, below the label column.
+ *
+ * @param array<int,string> $rows Layout text rows
+ * @return array<int,array<string,mixed>>
+ */
+function auvorechnungsimport_parse_rate_total_lines($rows)
+{
+	$pattern = '/^(\s*(?:(\d{1,4})\s+)?)(\S.*?)\s{2,}(\d{1,2}(?:,\d{1,2})?)\s*%\s+(-\s*)?(\d{1,3}(?:\.?\d{3})*,\d{2,4})(?:\s*(?:€|EUR))?\s*$/u';
+	$amountPattern = '/(?<![\d.,])(?:-\s*)?\d{1,3}(?:\.?\d{3})*,\d{2,4}(?![\d.,])/u';
+	$lines = array();
+	$printed = array(); // amounts on all other rows
+	$column = null; // label column of the line a following row may continue
+	$numbers = array(); // leading number per line, '' without one
+	$texts = array(); // label per line without that number
+	$sum = 0.0;
+
+	foreach ($rows as $row) {
+		if (preg_match($pattern, $row, $m) && preg_match('/\p{L}{2}/u', $m[3])
+			&& !preg_match('/(?:summe|betrag|total|übertrag|mwst|\bust\b|umsatzsteuer|mehrwertsteuer|skonto|\b(?:vat|tva|netto|brutto)\b)/iu', $m[3])) {
+			$total = (float) str_replace(array('.', ','), array('', '.'), $m[6]) * ($m[5] !== '' ? -1 : 1);
+			$label = trim($m[3]);
+			$qty = $m[2] !== '' && (int) $m[2] > 0 ? (float) $m[2] : 1.0;
+			$price = round($total / $qty, 4);
+			if (abs($price * $qty - $total) > 0.00001) {
+				$label = $m[2].' '.$label;
+				$qty = 1.0;
+				$price = $total;
+			}
+			// "100 GB ...": the number belongs to the label, it is not a quantity.
+			if ($m[2] !== '' && preg_match('/^(?:[KMGT]B|[KMG]bit|Min(?:uten)?|SMS|Monate?|Stunden|Tage)\b/iu', trim($m[3]))) {
+				$label = $m[2].' '.trim($m[3]);
+				$qty = 1.0;
+				$price = $total;
+			}
+			$numbers[] = $m[2];
+			$texts[] = trim($m[3]);
+			$lines[] = array(
+				'source' => 'text',
+				'ref_supplier' => '',
+				'gtin' => '',
+				'label' => $label,
+				'qty' => $qty,
+				'unit_code' => '',
+				'price' => $price,
+				'price_base' => 'HT',
+				'vat_rate' => (float) str_replace(',', '.', $m[4]),
+				'total' => $total,
+			);
+			$sum += $total;
+			$column = mb_strlen($m[1], 'UTF-8');
+			continue;
+		}
+		if (preg_match_all($amountPattern, $row, $found)) {
+			foreach ($found[0] as $amount) {
+				$printed[] = (float) str_replace(array(' ', "\t", '.', ','), array('', '', '', '.'), $amount);
+			}
+			$column = null;
+		} elseif (trim($row) !== '') {
+			$indent = mb_strlen($row, 'UTF-8') - mb_strlen(ltrim($row), 'UTF-8');
+			// Only the next row, roughly aligned with the label; page footers are not part of it.
+			if ($column !== null && $indent >= $column && $indent <= $column + 3 && strpos($row, ':') === false
+				&& dol_strlen(trim($row)) <= 60 && !preg_match('/\b(?:Seite|Page)\b/iu', $row)) {
+				$lines[count($lines) - 1]['label'] .= ' '.trim($row);
+			}
+			$column = null;
+		}
+	}
+
+	if (count($lines) >= 2) {
+		// 1, 2, 3 ... are position numbers, not quantities.
+		if ($numbers === array_map('strval', range(1, count($lines)))) {
+			foreach ($lines as $i => $line) {
+				$prefix = strpos($line['label'], $numbers[$i].' '.$texts[$i]) === 0 ? $numbers[$i].' ' : '';
+				$lines[$i]['label'] = substr($line['label'], strlen($prefix));
+				$lines[$i]['qty'] = 1.0;
+				$lines[$i]['price'] = $line['total'];
+			}
+		}
+		foreach ($printed as $amount) {
+			if (abs($amount - $sum) <= 0.011) {
+				return $lines;
+			}
+		}
+	}
+	return array();
 }
 
 /**
