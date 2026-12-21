@@ -4,6 +4,14 @@ AuvoRechnungsimportTopMenu=Eingangsrechnungen
 ModuleAuvoRechnungsimportDesc=Eingangsrechnungen per Upload erfassen: liest XRechnung (CII/UBL), Factur-X/ZUGFeRD oder Text/OCR aus dem PDF und ordnet den Lieferanten automatisch zu
 
 AuvoRechnungsimportUpload=Rechnungen hochladen (PDF, ZUGFeRD/Factur-X, XRechnung-XML)
+AuvoRechnungsimportMailPrefTitle=Belege per E-Mail
+AuvoRechnungsimportMailPrefHelp=Mails an Ihre Adresse mit Belegen im Anhang übernimmt der E-Mail-Kollektor als Ihre Belege. Wenn Sie das nicht möchten, können Sie es abschalten. Dann werden Mails an Sie nicht übernommen.
+AuvoRechnungsimportMailPrefOff=Belege nicht per E-Mail übernehmen
+AuvoRechnungsimportMailPrefAck=Ich bin mir bewusst, dass es meine Pflicht ist, betriebsrelevante Belege selbst über den Upload hier einzureichen.
+AuvoRechnungsimportMailPrefAckMissing=Zum Abschalten bitte bestätigen, dass Sie betriebsrelevante Belege selbst hochladen müssen.
+AuvoRechnungsimportMailPrefSaved=Die Einstellung wurde gespeichert.
+AuvoRechnungsimportMailPrefFailed=Die Einstellung konnte nicht gespeichert werden.
+AuvoRechnungsimportEmailOptedOut=Mail nicht übernommen: Der Mitarbeiter hat Belege per E-Mail abgeschaltet (%s Datei(en)).
 AuvoRechnungsimportUploadReceipts=Belege hochladen (PDF, ZUGFeRD/Factur-X, XRechnung-XML)
 AuvoRechnungsimportSource=Importquelle
 AuvoRechnungsimportTraceId=Verfolgungsnummer (Trace-ID)

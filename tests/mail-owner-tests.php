@@ -70,6 +70,68 @@ check(auvorechnungsimport_trace_id_clean("  <abc@x.de>\r\n") === '<abc@x.de>', '
 check(mb_strlen(auvorechnungsimport_trace_id_clean('<'.str_repeat('a', 400).'@x.de>')) === 255, 'longer than 255 is cut');
 check(auvorechnungsimport_trace_id_search('<abc@x.de>') === 'abc@x.de' && auvorechnungsimport_trace_id_search('abc@x.de') === 'abc@x.de', 'search with or without brackets');
 
+// Opt-out of receipts by email (#49): stored as a user parameter, read and written with plain SQL.
+define('MAIN_DB_PREFIX', 'llx_');
+class OptOutDb
+{
+	public $queries = array();
+	public $params = array(); // "user:entity" => value
+	public $failOn = '';
+	public function escape($text)
+	{
+		return addslashes($text);
+	}
+	public function begin()
+	{
+		$this->queries[] = 'BEGIN';
+	}
+	public function commit()
+	{
+		$this->queries[] = 'COMMIT';
+	}
+	public function rollback()
+	{
+		$this->queries[] = 'ROLLBACK';
+	}
+	public function query($sql)
+	{
+		$this->queries[] = $sql;
+		if ($this->failOn !== '' && strpos($sql, $this->failOn) === 0) return false;
+		if (preg_match('/^SELECT value .*fk_user = (\d+) AND entity = (\d+) AND param = \'AUVORECHNUNGSIMPORT_MAIL_RECEIPTS_OFF\'/', $sql, $m)) {
+			$key = $m[1].':'.$m[2];
+			return isset($this->params[$key]) ? array((object) array('value' => $this->params[$key])) : array();
+		}
+		if (preg_match('/^DELETE .*fk_user = (\d+) AND entity = (\d+) AND param = \'AUVORECHNUNGSIMPORT_MAIL_RECEIPTS_OFF\'/', $sql, $m)) {
+			unset($this->params[$m[1].':'.$m[2]]);
+			return true;
+		}
+		if (preg_match('/^INSERT INTO llx_user_param .*VALUES \((\d+), (\d+), \'AUVORECHNUNGSIMPORT_MAIL_RECEIPTS_OFF\', \'1\'\)/', $sql, $m)) {
+			$this->params[$m[1].':'.$m[2]] = '1';
+			return true;
+		}
+		return true;
+	}
+	public function fetch_object(&$resql)
+	{
+		return array_shift($resql);
+	}
+}
+$odb = new OptOutDb();
+check(auvorechnungsimport_user_mail_opt_out($odb, 11, 1) === false, 'opt-out: nothing stored means receipts by email are on');
+check(auvorechnungsimport_set_user_mail_opt_out($odb, 11, 1, true) === true, 'opt-out: switching it on is saved');
+check(auvorechnungsimport_user_mail_opt_out($odb, 11, 1) === true, 'opt-out: the stored choice is read');
+check(auvorechnungsimport_user_mail_opt_out($odb, 14, 1) === false, 'opt-out: another employee is not affected');
+check(auvorechnungsimport_user_mail_opt_out($odb, 11, 2) === false, 'opt-out: another entity is not affected');
+check(auvorechnungsimport_set_user_mail_opt_out($odb, 11, 1, true) === true && count(array_filter($odb->params, function ($v) { return $v === '1'; })) === 1, 'opt-out: saving twice keeps one row');
+check(auvorechnungsimport_set_user_mail_opt_out($odb, 11, 1, false) === true && auvorechnungsimport_user_mail_opt_out($odb, 11, 1) === false, 'opt-out: switching it off removes the choice');
+check(auvorechnungsimport_user_mail_opt_out($odb, 0, 1) === false && auvorechnungsimport_set_user_mail_opt_out($odb, 0, 1, true) === false, 'opt-out: no user, no choice');
+$odb = new OptOutDb();
+$odb->failOn = 'INSERT';
+check(auvorechnungsimport_set_user_mail_opt_out($odb, 11, 1, true) === false && end($odb->queries) === 'ROLLBACK' && !in_array('COMMIT', $odb->queries, true), 'opt-out: a failed write is rolled back, not committed');
+$odb = new OptOutDb();
+$odb->params['11:1'] = 'something';
+check(auvorechnungsimport_user_mail_opt_out($odb, 11, 1) === false, 'opt-out: only the value 1 counts');
+
 if ($failures) {
 	echo "mail-owner-tests: $failures of $checks checks FAILED\n";
 	exit(1);

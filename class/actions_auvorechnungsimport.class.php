@@ -144,6 +144,13 @@ class ActionsAuvoRechnungsimport extends CommonHookActions
 		if (!$spamFlagged && auvorechnungsimport_expense_enabled() && !empty($parameters['header']) && auvorechnungsimport_has_doc_type_column($this->db)) {
 			$receiptOwnerId = auvorechnungsimport_mail_receipt_owner((string) $parameters['header'], fn ($address) => auvorechnungsimport_expense_users_by_email($this->db, $address), auvorechnungsimport_expense_mail_by_sender());
 		}
+		// An employee who opted out gets no receipts by email: the mail is not imported (the collector then handles it like any
+		// other mail, for example moves it to its target folder). Only a count is logged, no names (#49).
+		if ($receiptOwnerId > 0 && auvorechnungsimport_user_mail_opt_out($this->db, $receiptOwnerId, (int) $conf->entity)) {
+			$this->appendEmailCollectorLog($object, $langs->trans('AuvoRechnungsimportEmailOptedOut', count($files)));
+			dol_syslog('AuVo Rechnungsimport Email Collector: mail not imported, the employee opted out of receipts by email ('.count($files).' file(s))', LOG_INFO);
+			return 1;
+		}
 		$receiptFiles = 0;
 		// Trace ID of every import of this mail: its Message-ID, to find the import from the mail server's message trace.
 		$traceId = auvorechnungsimport_trace_id_clean(auvorechnungsimport_mail_message_id((string) ($parameters['header'] ?? '')));

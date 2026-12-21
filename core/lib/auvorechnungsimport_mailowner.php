@@ -105,3 +105,50 @@ function auvorechnungsimport_mail_receipt_owner($headers, callable $lookup, $byS
 	}
 	return 0;
 }
+
+/** Name of the user parameter (llx_user_param) that holds an employee's choice not to get receipts by email. */
+if (!defined('AUVORECHNUNGSIMPORT_MAIL_OPT_OUT_PARAM')) define('AUVORECHNUNGSIMPORT_MAIL_OPT_OUT_PARAM', 'AUVORECHNUNGSIMPORT_MAIL_RECEIPTS_OFF');
+
+/**
+ * Whether an employee has opted out of receipts by email (#49). Their mails are then not imported at all.
+ *
+ * @param DoliDB $db
+ * @param int    $userId Employee (Dolibarr user)
+ * @param int    $entity Entity of the user parameter
+ * @return bool
+ */
+function auvorechnungsimport_user_mail_opt_out($db, $userId, $entity)
+{
+	if ((int) $userId <= 0) return false;
+	$resql = $db->query("SELECT value FROM ".MAIN_DB_PREFIX."user_param WHERE fk_user = ".((int) $userId)." AND entity = ".((int) $entity)
+		." AND param = '".$db->escape(AUVORECHNUNGSIMPORT_MAIL_OPT_OUT_PARAM)."'");
+	$obj = $resql ? $db->fetch_object($resql) : null;
+	return $obj && (string) $obj->value === '1';
+}
+
+/**
+ * Save an employee's choice (the own receipts page). Switching it off removes the parameter.
+ *
+ * @param DoliDB $db
+ * @param int    $userId Employee (Dolibarr user)
+ * @param int    $entity Entity of the user parameter
+ * @param bool   $optOut True: no receipts by email
+ * @return bool
+ */
+function auvorechnungsimport_set_user_mail_opt_out($db, $userId, $entity, $optOut)
+{
+	if ((int) $userId <= 0) return false;
+	$where = "fk_user = ".((int) $userId)." AND entity = ".((int) $entity)." AND param = '".$db->escape(AUVORECHNUNGSIMPORT_MAIL_OPT_OUT_PARAM)."'";
+	$db->begin();
+	$ok = (bool) $db->query("DELETE FROM ".MAIN_DB_PREFIX."user_param WHERE ".$where);
+	if ($ok && $optOut) {
+		$ok = (bool) $db->query("INSERT INTO ".MAIN_DB_PREFIX."user_param (fk_user, entity, param, value) VALUES ("
+			.((int) $userId).", ".((int) $entity).", '".$db->escape(AUVORECHNUNGSIMPORT_MAIL_OPT_OUT_PARAM)."', '1')");
+	}
+	if (!$ok) {
+		$db->rollback();
+		return false;
+	}
+	$db->commit();
+	return true;
+}

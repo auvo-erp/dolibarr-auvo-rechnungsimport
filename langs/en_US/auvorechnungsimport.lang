@@ -4,6 +4,14 @@ AuvoRechnungsimportTopMenu=Supplier invoice import
 ModuleAuvoRechnungsimportDesc=Upload supplier invoices: reads XRechnung (CII/UBL), Factur-X/ZUGFeRD or text/OCR from the PDF and matches the supplier automatically
 
 AuvoRechnungsimportUpload=Upload invoices (PDF, ZUGFeRD/Factur-X, XRechnung XML)
+AuvoRechnungsimportMailPrefTitle=Receipts by email
+AuvoRechnungsimportMailPrefHelp=Mails to your address with receipts attached are taken over by the Email Collector as your receipts. If you do not want that, you can switch it off. Mails to you are then not imported.
+AuvoRechnungsimportMailPrefOff=Do not import receipts by email
+AuvoRechnungsimportMailPrefAck=I am aware that it is my duty to upload business-relevant receipts myself here.
+AuvoRechnungsimportMailPrefAckMissing=To switch it off, please confirm that you have to upload business-relevant receipts yourself.
+AuvoRechnungsimportMailPrefSaved=The setting was saved.
+AuvoRechnungsimportMailPrefFailed=The setting could not be saved.
+AuvoRechnungsimportEmailOptedOut=Mail not imported: the employee switched off receipts by email (%s file(s)).
 AuvoRechnungsimportUploadReceipts=Upload receipts (PDF, ZUGFeRD/Factur-X, XRechnung XML)
 AuvoRechnungsimportSource=Import source
 AuvoRechnungsimportTraceId=Tracking number (trace ID)
