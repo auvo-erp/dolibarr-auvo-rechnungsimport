@@ -99,7 +99,7 @@ $structuredSupplierMatch = $structuredState['locked'] !== null
 	: array('by' => 'none', 'ids' => array());
 $duplicateCandidates = array();
 $canConfirmDuplicate = $user->hasRight('auvorechnungsimport', 'imports', 'write')
-	&& in_array((int) $object->status, array(ImportedInvoice::STATUS_NEEDS_REVIEW, ImportedInvoice::STATUS_MATCHED, ImportedInvoice::STATUS_ERROR), true);
+	&& AuvoRechnungsimportImportStatusRules::allows('confirmduplicate', (int) $object->status);
 if ($canConfirmDuplicate) {
 	$duplicateCandidates = auvorechnungsimport_find_duplicate_imports($db, $object, $extracted);
 }
@@ -155,15 +155,14 @@ function auvorechnungsimport_card_report_order_result($result, $langs)
 	}
 }
 
-if (in_array((int) $object->status, array(ImportedInvoice::STATUS_SPAM_REVIEW, ImportedInvoice::STATUS_DUPLICATE, ImportedInvoice::STATUS_SPAM_CONFIRMED, ImportedInvoice::STATUS_REJECTED), true)
+if (AuvoRechnungsimportImportStatusRules::isSpamDuplicateOrRejected((int) $object->status)
 	&& in_array($action, array('createinvoice', 'createinvoice_validate', 'reprocess', 'attachpdf'), true)) {
 	accessforbidden('Spam and duplicate imports are not available for invoice processing');
 }
 // Saving or creating is only possible while the import can still be reviewed: not while it is queued or being
 // analysed, and not once it is linked to a supplier invoice (a replayed POST must not create a second invoice).
 if (in_array($action, array('savereview', 'createinvoice', 'createinvoice_validate'), true)
-	&& (in_array((int) $object->status, array(ImportedInvoice::STATUS_QUEUED, ImportedInvoice::STATUS_PROCESSING), true)
-		|| ((int) $object->status === ImportedInvoice::STATUS_IMPORTED && (int) $object->fk_facture_fourn > 0))) {
+	&& !AuvoRechnungsimportImportStatusRules::canSaveReview((int) $object->status, (int) $object->fk_facture_fourn)) {
 	accessforbidden('This import is not available for review changes');
 }
 if ($action === 'createinvoice_validate' && (!$allowValidateInvoiceButton || !$canValidateSupplierInvoice)) {
@@ -730,7 +729,7 @@ if (in_array($action, array('createorder', 'releaseorder', 'attachpdf'), true) &
 $receiptOwnerId = $isReceipt ? $storedExpense['owner'] : 0;
 $canEdit = $isReceipt && AuvoRechnungsimportExpenseReceiptService::canEdit(AUVORECHNUNGSIMPORT_DOC_TYPE_EXPENSE, $receiptOwnerId, (int) $user->id, (int) $object->status);
 // Recognize again: the accounting, and the employee on their own open receipt (their entries are replaced).
-if ($action == 'reprocess' && ($user->hasRight('auvorechnungsimport', 'imports', 'write') || $canEdit) && !in_array((int) $object->status, array(ImportedInvoice::STATUS_IMPORTED, ImportedInvoice::STATUS_DUPLICATE, ImportedInvoice::STATUS_SPAM_REVIEW, ImportedInvoice::STATUS_SPAM_CONFIRMED, ImportedInvoice::STATUS_REJECTED), true)) {
+if ($action == 'reprocess' && ($user->hasRight('auvorechnungsimport', 'imports', 'write') || $canEdit) && AuvoRechnungsimportImportStatusRules::allows('reprocess', (int) $object->status)) {
 	auvorechnungsimport_check_token();
 	$srcfile = DOL_DATA_ROOT.'/auvorechnungsimport/'.$object->filepath;
 	if (is_readable($srcfile)) {
@@ -752,7 +751,7 @@ if ($action == 'reprocess' && ($user->hasRight('auvorechnungsimport', 'imports',
 
 if ($action === 'confirmspam' && $user->hasRight('auvorechnungsimport', 'imports', 'write')) {
 	auvorechnungsimport_check_token();
-	if ((int) $object->status !== ImportedInvoice::STATUS_SPAM_REVIEW) accessforbidden('Invalid import status');
+	if (!AuvoRechnungsimportImportStatusRules::allows('confirmspam', (int) $object->status)) accessforbidden('Invalid import status');
 	$confirmedAt = dol_now();
 	$extracted['spam_confirmation'] = array('date' => $confirmedAt, 'user_id' => (int) $user->id);
 	$object->extracted_data = auvorechnungsimport_encode_extracted($extracted, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
@@ -767,7 +766,7 @@ if ($action === 'confirmspam' && $user->hasRight('auvorechnungsimport', 'imports
 
 if ($action === 'releasespam' && $user->hasRight('auvorechnungsimport', 'imports', 'write')) {
 	auvorechnungsimport_check_token();
-	if ((int) $object->status !== ImportedInvoice::STATUS_SPAM_REVIEW) accessforbidden('Invalid import status');
+	if (!AuvoRechnungsimportImportStatusRules::allows('releasespam', (int) $object->status)) accessforbidden('Invalid import status');
 	$object->status = ImportedInvoice::STATUS_QUEUED;
 	if ($object->update($user) > 0) {
 		if (!auvorechnungsimport_queue_start() && !auvorechnungsimport_queue_cron_active($db)) {
@@ -783,8 +782,7 @@ if ($action === 'releasespam' && $user->hasRight('auvorechnungsimport', 'imports
 
 if ($action === 'reject' && $user->hasRight('auvorechnungsimport', 'imports', 'write')) {
 	auvorechnungsimport_check_token();
-	$rejectableStatuses = array(ImportedInvoice::STATUS_SPAM_REVIEW, ImportedInvoice::STATUS_NEEDS_REVIEW, ImportedInvoice::STATUS_MATCHED, ImportedInvoice::STATUS_ERROR);
-	if (!in_array((int) $object->status, $rejectableStatuses, true)) accessforbidden('Invalid import status');
+	if (!AuvoRechnungsimportImportStatusRules::allows('reject', (int) $object->status)) accessforbidden('Invalid import status');
 	$extracted['rejection'] = array('source_status' => (int) $object->status, 'date' => dol_now(), 'user_id' => (int) $user->id);
 	$object->extracted_data = auvorechnungsimport_encode_extracted($extracted, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 	$object->status = ImportedInvoice::STATUS_REJECTED;
@@ -798,7 +796,7 @@ if ($action === 'reject' && $user->hasRight('auvorechnungsimport', 'imports', 'w
 
 if ($action === 'confirmduplicate' && $user->hasRight('auvorechnungsimport', 'imports', 'write')) {
 	auvorechnungsimport_check_token();
-	if (!in_array((int) $object->status, array(ImportedInvoice::STATUS_NEEDS_REVIEW, ImportedInvoice::STATUS_MATCHED, ImportedInvoice::STATUS_ERROR), true)) accessforbidden('Invalid import status');
+	if (!AuvoRechnungsimportImportStatusRules::allows('confirmduplicate', (int) $object->status)) accessforbidden('Invalid import status');
 	$duplicateId = GETPOSTINT('duplicate_id');
 	$duplicate = null;
 	foreach (auvorechnungsimport_find_duplicate_imports($db, $object, $extracted) as $candidate) {
@@ -928,7 +926,7 @@ if ($action === 'giveback' && $isReceipt) {
 	setEventMessages($langs->trans($giveBackRefusal), null, 'errors');
 }
 $canForward = auvorechnungsimport_expense_enabled() && $user->hasRight('auvorechnungsimport', 'imports', 'write')
-	&& (int) $object->fk_facture_fourn <= 0 && in_array((int) $object->status, AuvoRechnungsimportExpenseForwardService::FORWARDABLE_STATUSES, true);
+	&& (int) $object->fk_facture_fourn <= 0 && AuvoRechnungsimportImportStatusRules::allows('forward', (int) $object->status);
 $canGiveBack = $isReceipt && AuvoRechnungsimportExpenseForwardService::giveBackRefusal(auvorechnungsimport_expense_enabled(), $user->hasRight('auvorechnungsimport', 'imports', 'write'),
 	$receiptOwnerId > 0 && $receiptOwnerId === (int) $user->id, AUVORECHNUNGSIMPORT_DOC_TYPE_EXPENSE, (int) $object->status, (int) $object->fk_facture_fourn) === '';
 
@@ -959,9 +957,7 @@ if ($viewStructuredSupplier['locked']) {
 	$viewSupplierMode = $viewStructuredSupplier['mode'];
 	$viewSupplierId = $viewStructuredSupplier['id'];
 }
-$hasStatusPanel = ((int) $object->status === ImportedInvoice::STATUS_IMPORTED && ((int) $object->fk_facture_fourn > 0 || $receiptReportId > 0))
-	|| in_array((int) $object->status, array(ImportedInvoice::STATUS_QUEUED, ImportedInvoice::STATUS_PROCESSING, ImportedInvoice::STATUS_SPAM_REVIEW,
-		ImportedInvoice::STATUS_SPAM_CONFIRMED, ImportedInvoice::STATUS_DUPLICATE, ImportedInvoice::STATUS_REJECTED), true);
+$hasStatusPanel = AuvoRechnungsimportImportStatusRules::hasStatusPanel((int) $object->status, (int) $object->fk_facture_fourn > 0 || $receiptReportId > 0);
 $showReviewEditor = !$hasStatusPanel && ($isReceipt || $user->hasRight('auvorechnungsimport', 'imports', 'write'));
 $reviewPaymentInput = array(
 	'invoice_date' => $reviewRequest ? $reviewRequest->invoiceDate : (isset($_POST['invoice_date']) ? GETPOST('invoice_date', 'alpha') : null),
@@ -1024,10 +1020,12 @@ if ($isReceipt) $backLink = '<a href="'.dol_buildpath('/auvorechnungsimport/auvo
 $morehtmlright = '';
 if ($canEdit) $morehtmlright .= auvorechnungsimport_post_action_button($_SERVER['PHP_SELF'].'?id='.(int) $object->id, 'reprocess', $langs->trans('AuvoRechnungsimportReprocessBtn'), 'butAction', array(), $langs->trans('AuvoRechnungsimportReceiptReprocessPrompt'));
 if ($user->hasRight('auvorechnungsimport', 'imports', 'write') && !$isReceipt) {
-	if ((int) $object->status === ImportedInvoice::STATUS_SPAM_REVIEW) {
+	if (AuvoRechnungsimportImportStatusRules::allows('confirmspam', (int) $object->status)) {
 		$morehtmlright .= auvorechnungsimport_post_action_button($_SERVER['PHP_SELF'].'?id='.(int) $object->id, 'confirmspam', $langs->trans('AuvoRechnungsimportConfirmSpam'), 'butAction', array(), $langs->trans('AuvoRechnungsimportConfirmSpamPrompt'));
+	}
+	if (AuvoRechnungsimportImportStatusRules::allows('releasespam', (int) $object->status)) {
 		$morehtmlright .= auvorechnungsimport_post_action_button($_SERVER['PHP_SELF'].'?id='.(int) $object->id, 'releasespam', $langs->trans('AuvoRechnungsimportSpamRelease'), 'butAction', array(), $langs->trans('AuvoRechnungsimportSpamReleaseConfirm'));
-	} elseif (!in_array((int) $object->status, array(ImportedInvoice::STATUS_IMPORTED, ImportedInvoice::STATUS_DUPLICATE, ImportedInvoice::STATUS_SPAM_CONFIRMED, ImportedInvoice::STATUS_REJECTED), true)) {
+	} elseif (AuvoRechnungsimportImportStatusRules::allows('reprocess', (int) $object->status)) {
 		$morehtmlright .= auvorechnungsimport_post_action_button($_SERVER['PHP_SELF'].'?id='.(int) $object->id, 'reprocess', $langs->trans('AuvoRechnungsimportReprocessBtn'), 'butAction');
 	}
 	foreach ($duplicateCandidates as $duplicateCandidate) {
@@ -1036,7 +1034,7 @@ if ($user->hasRight('auvorechnungsimport', 'imports', 'write') && !$isReceipt) {
 		$duplicatePrompt = $langs->trans('AuvoRechnungsimportConfirmDuplicatePrompt', $duplicateRef);
 		$morehtmlright .= auvorechnungsimport_post_action_button($_SERVER['PHP_SELF'].'?id='.(int) $object->id, 'confirmduplicate', $duplicateLabel, 'butAction', array('duplicate_id' => (int) $duplicateCandidate['id']), $duplicatePrompt);
 	}
-	if (in_array((int) $object->status, array(ImportedInvoice::STATUS_SPAM_REVIEW, ImportedInvoice::STATUS_NEEDS_REVIEW, ImportedInvoice::STATUS_MATCHED, ImportedInvoice::STATUS_ERROR), true)) {
+	if (AuvoRechnungsimportImportStatusRules::allows('reject', (int) $object->status)) {
 		$morehtmlright .= auvorechnungsimport_post_action_button($_SERVER['PHP_SELF'].'?id='.(int) $object->id, 'reject', $langs->trans('AuvoRechnungsimportReject'), 'butAction', array(), $langs->trans('AuvoRechnungsimportRejectPrompt'));
 	}
 }
