@@ -717,6 +717,7 @@ jedes Modul bleibt einzeln installier- und entfernbar.
 
 ### 1.2.0 (in Arbeit)
 
+- Behoben: Eine Position mit Menge 0 und Einzelpreis (verbrauchsabhängig, z. B. ungenutzter Zusatz-Traffic) galt bei E-Rechnungen als „Menge fehlt (BT-129)“ und blockierte die Anlage. Menge 0 ist ein gültiger Wert: Die Position ist ab Werk auf „weglassen“ gestellt (Summe 0,00), kann aber auch übernommen werden. Als Grund steht „Infozeile: Menge 0, Summe 0,00“ vorbelegt, damit die Position in der privaten Notiz der Rechnung genannt wird (nicht bei der Einstellung „Grund aus“). Eine solche Zeile wird nicht als „weglassen“ gelernt.
 - Neu: Positionen werden auch aus Tabellen ohne Einzelpreis gelesen (Menge, Text, USt-Satz, Zeilensumme, z. B. Mobilfunkrechnungen), wenn die Summe der Zeilen als Betrag auf der Rechnung steht.
 - Behoben: Die Schreibweise „Rechnungs-Nummer“ (mit Bindestrich) wird als Rechnungsnummer erkannt.
 - Behoben: „Nettorechnungsbetrag“ wird nicht mehr als Bruttobetrag gelesen; steht der USt-Satz vor dem Betrag, wird er als Nettosumme erkannt.

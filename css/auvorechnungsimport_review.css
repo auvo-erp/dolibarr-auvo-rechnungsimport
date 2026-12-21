@@ -152,6 +152,7 @@ body.auvorechnungsimport-resizing{cursor:col-resize!important;user-select:none!i
 #auvorechnungsimport-lines-table th:nth-child(6),#auvorechnungsimport-lines-table td:nth-child(6){width:50px}
 #auvorechnungsimport-lines-table th:nth-child(7),#auvorechnungsimport-lines-table td:nth-child(7){width:75px;white-space:nowrap}
 #auvorechnungsimport-lines-table th:nth-child(8),#auvorechnungsimport-lines-table td:nth-child(8){width:76px}
+.auvorechnungsimport-mode-source{display:inline-block;max-width:9em;white-space:normal!important;text-align:left;line-height:1.3}
 .auvorechnungsimport-mode-picker{position:relative;display:inline-block;width:34px;height:30px;vertical-align:middle}
 .auvorechnungsimport-mode-picker select.auvorechnungsimport-mode{position:absolute;inset:0;width:34px!important;height:30px!important;opacity:0;cursor:pointer}
 .auvorechnungsimport-mode-code{width:34px;height:30px;padding:0;border:1px solid var(--auvo-border);border-radius:3px;background:var(--auvo-surface);font-size:18px;cursor:pointer}

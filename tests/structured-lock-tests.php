@@ -89,22 +89,25 @@ $broken = $base;
 $broken['invoice_date'] = '';
 $broken['supplier']['address'] = '';
 $broken['lines'][0]['vat_rate'] = null;
-$broken['lines'][0]['qty'] = 0.0;
+$broken['lines'][0]['qty'] = null;
 $missing = auvorechnungsimport_structured_missing($broken);
 $keys = missing_keys($missing);
 check(in_array('invoice_date', $keys, true), 'missing invoice date reported');
 check(in_array('supplier_address', $keys, true), 'missing street reported (full address per § 14 UStG)');
-check(in_array('line_vat#0', $keys, true) && in_array('line_qty#0', $keys, true), 'missing line VAT rate and zero quantity reported');
+check(in_array('line_vat#0', $keys, true) && in_array('line_qty#0', $keys, true), 'missing line VAT rate and quantity reported');
 $terms = array();
 foreach ($missing as $m) $terms[$m['key']] = $m['bt'];
 check($terms['invoice_date'] === 'BT-2' && $terms['supplier_address'] === 'BT-35', 'EN 16931 terms attached');
 
-// Quantity 0 at price 0 is an information line (delivery note reference), not a missing quantity.
-$info = $base;
-$info['lines'][0]['qty'] = 0.0;
-$info['lines'][0]['price'] = 0.0;
-check(!in_array('line_qty#0', missing_keys(auvorechnungsimport_structured_missing($info)), true), 'information line (qty 0, price 0) is not missing BT-129');
-check(auvorechnungsimport_is_info_line($info['lines'][0]) && !auvorechnungsimport_is_info_line($broken['lines'][0]), 'only qty 0 at price 0 is an information line');
+// Quantity 0 is a value, not a missing quantity: delivery note reference (price 0) and usage-based item (unused traffic, price 1.00).
+foreach (array(0.0, 1.0) as $zeroQtyPrice) {
+	$zeroQtyInvoice = $base;
+	$zeroQtyInvoice['lines'][0]['qty'] = 0.0;
+	$zeroQtyInvoice['lines'][0]['price'] = $zeroQtyPrice;
+	check(!in_array('line_qty#0', missing_keys(auvorechnungsimport_structured_missing($zeroQtyInvoice)), true), 'qty 0 at price '.$zeroQtyPrice.' is not missing BT-129');
+	check(auvorechnungsimport_is_info_line($zeroQtyInvoice['lines'][0]), 'qty 0 at price '.$zeroQtyPrice.' is an information line');
+}
+check(!auvorechnungsimport_is_info_line($broken['lines'][0]) && !auvorechnungsimport_is_info_line(array('qty' => 3.0, 'price' => 0.0)), 'a missing quantity or qty 3 at price 0 is no information line');
 
 // 0 % is an explicit rate, not a missing one.
 $zero = $base;

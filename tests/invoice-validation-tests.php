@@ -179,6 +179,17 @@ $badPrice = (object) array('lines' => array(array('mode' => 'book', 'label' => '
 $bad = AuvoRechnungsimportInvoiceValidationService::validateLines($badPrice, $badPrice->lines, array(), false, false);
 check($bad['error'] === 'AuvoRechnungsimportErrManualLine', 'non-numeric price is rejected');
 
+// Quantity 0 can be booked (usage-based item, line total 0); an empty quantity cannot.
+$zeroQty = (object) array('lines' => array(array('mode' => 'cost', 'label' => 'Traffic', 'qty_input' => '0', 'price_input' => '1', 'vat_input' => '19', 'price_base' => 'HT', 'product_input_id' => 0)));
+$zeroQtyResult = AuvoRechnungsimportInvoiceValidationService::validateLines($zeroQty, $zeroQty->lines, array(), false, false);
+check($zeroQtyResult['error'] === '' && $zeroQtyResult['bookable_count'] === 1 && abs($zeroQtyResult['net']) < 0.001, 'a booked line with quantity 0 is valid and adds nothing');
+$noQty = (object) array('lines' => array(array('mode' => 'cost', 'label' => 'Traffic', 'qty_input' => '', 'price_input' => '1', 'vat_input' => '19', 'price_base' => 'HT', 'product_input_id' => 0)));
+check(AuvoRechnungsimportInvoiceValidationService::validateLines($noQty, $noQty->lines, array(), false, false)['error'] === 'AuvoRechnungsimportErrManualLine', 'a booked line without quantity is rejected');
+$garbageQty = (object) array('lines' => array(array('mode' => 'cost', 'label' => 'Traffic', 'qty_input' => 'abc', 'price_input' => '10', 'vat_input' => '19', 'price_base' => 'HT', 'product_input_id' => 0)));
+check(AuvoRechnungsimportInvoiceValidationService::validateLines($garbageQty, $garbageQty->lines, array(), false, false)['error'] === 'AuvoRechnungsimportErrManualLine', 'a non-numeric quantity is rejected');
+$zeroQtySkip = (object) array('lines' => array(array('mode' => 'skip', 'label' => 'Traffic', 'qty_input' => '0', 'price_input' => '1', 'vat_input' => '19', 'price_base' => 'HT', 'left_out_reason' => '')));
+check(AuvoRechnungsimportInvoiceValidationService::validateLines($zeroQtySkip, $zeroQtySkip->lines, array(), false, false, false, 'hide', true, 'required')['error'] === '', 'a left-out line with quantity 0 needs no reason');
+
 $badVat = (object) array('lines' => array(array('mode' => 'cost', 'label' => 'X', 'qty_input' => '1', 'price_input' => '10', 'vat_input' => 'n/a', 'price_base' => 'HT', 'product_input_id' => 0)));
 $bad = AuvoRechnungsimportInvoiceValidationService::validateLines($badVat, $badVat->lines, array(), false, false);
 check($bad['error'] === 'AuvoRechnungsimportErrVatRate', 'non-numeric VAT rate is rejected');

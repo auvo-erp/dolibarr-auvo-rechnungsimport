@@ -274,7 +274,7 @@ class AuvoRechnungsimportSupplierInvoiceService
 				$result = -1;
 				break;
 			}
-			if (($updateBuyprice || $newProductCreated) && $fkProduct > 0 && $line['price'] > 0 && auvorechnungsimport_update_buyprice($db, $user, $supplierId, $fkProduct, $line) < 0) {
+			if (($updateBuyprice || $newProductCreated) && $fkProduct > 0 && $line['price'] > 0 && $line['qty'] != 0 && auvorechnungsimport_update_buyprice($db, $user, $supplierId, $fkProduct, $line) < 0) {
 				$invoice->errors[] = $langs->trans('AuvoRechnungsimportErrBuyprice', $line['label']);
 				$result = -1;
 				break;

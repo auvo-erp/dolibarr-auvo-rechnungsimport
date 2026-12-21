@@ -101,7 +101,7 @@ class AuvoRechnungsimportInvoiceValidationService
 				$result['error'] = 'AuvoRechnungsimportErrLeftOutReason';
 				break;
 			}
-			if ($mode !== 'skip' && ($labelInput === '' || $qtyInput === '' || (float) price2num($qtyInput) == 0 || $priceInput === '' || $vatInput === '')) {
+			if ($mode !== 'skip' && ($labelInput === '' || $qtyInput === '' || !is_numeric(price2num($qtyInput)) || $priceInput === '' || $vatInput === '')) {
 				$result['error'] = 'AuvoRechnungsimportErrManualLine';
 				break;
 			}
