@@ -10,7 +10,8 @@
 /**
  * Which columns the import table has. The columns that later versions added (sql/update_*.sql) only exist after the module was
  * deactivated and activated once, so the code asks before it uses one. One query per request; the answer tells a missing column
- * apart from a failed query (a failed query must not make an expense receipt look like an invoice).
+ * apart from a failed query. The callers treat both as "no column" (the feature stays off); the setup page shows a failed read
+ * as an error.
  */
 class AuvoRechnungsimportSchemaCheck
 {
@@ -152,7 +153,9 @@ class AuvoRechnungsimportSchemaCheck
 			return;
 		}
 		while ($row = $db->fetch_object($resql)) {
-			self::$columns[strtolower((string) ($row->Field ?? ''))] = true;
+			// MySQL answers with "Field", PostgreSQL with "attname".
+			$name = strtolower((string) ($row->Field ?? $row->attname ?? ''));
+			if ($name !== '') self::$columns[$name] = true;
 		}
 	}
 }

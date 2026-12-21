@@ -56,10 +56,13 @@ class SchemaStubDb
 		return true;
 	}
 
+	/** @var string Name of the column property: MySQL "Field", PostgreSQL "attname" */
+	public $property = 'Field';
+
 	public function fetch_object($resql)
 	{
 		$field = array_shift($this->rows);
-		return $field === null ? false : (object) array('Field' => $field);
+		return $field === null ? false : (object) array($this->property => $field);
 	}
 }
 
@@ -72,6 +75,12 @@ check(AuvoRechnungsimportSchemaCheck::missingColumns($db) === array(), 'complete
 check(!AuvoRechnungsimportSchemaCheck::failed($db), 'complete schema: no failure');
 check(AuvoRechnungsimportSchemaCheck::hasColumn($db, 'doc_type') && AuvoRechnungsimportSchemaCheck::hasColumn($db, 'TRACE_ID'), 'columns are found, in any case');
 check($db->queries === 1, 'one query per request, not one per column');
+
+// PostgreSQL answers with "attname" instead of "Field".
+AuvoRechnungsimportSchemaCheck::reset();
+$db = new SchemaStubDb($all);
+$db->property = 'attname';
+check(AuvoRechnungsimportSchemaCheck::missingColumns($db) === array() && AuvoRechnungsimportSchemaCheck::hasColumn($db, 'doc_type'), 'PostgreSQL rows (attname) are read as well');
 
 // One column missing.
 AuvoRechnungsimportSchemaCheck::reset();
