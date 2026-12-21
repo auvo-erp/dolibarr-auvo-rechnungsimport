@@ -141,17 +141,17 @@ $adminCssPath = __DIR__.'/../css/auvorechnungsimport_admin.css';
 $adminCssVersion = is_file($adminCssPath) ? filemtime($adminCssPath) : 1;
 print '<link rel="stylesheet" href="'.dol_buildpath('/auvorechnungsimport/css/auvorechnungsimport_admin.css', 1).'?v='.(int) $adminCssVersion.'">';
 // One warning for a database that lacks the columns of a later version (the update scripts run when the module is activated).
-if (AuvoRechnungsimportSchemaCheck::failed($db)) {
+$missingColumns = AuvoRechnungsimportSchemaCheck::missingColumns($db);
+if ($missingColumns === null) {
 	print '<div class="error">'.$langs->trans('AuvoRechnungsimportSchemaCheckFailed').'</div>';
 } else {
-	$missingColumns = AuvoRechnungsimportSchemaCheck::missingColumns($db);
 	if (!empty($missingColumns)) {
 		print '<div class="warning">'.$langs->trans('AuvoRechnungsimportSchemaMissing', dol_escape_htmltag(implode(', ', array_keys($missingColumns))), dol_escape_htmltag(implode(', ', array_unique($missingColumns)))).'</div>';
 	}
 }
 // The extra fields of the expense report (only with expense receipts and the Dolibarr expense reports on) come with the activation as well.
 if (auvorechnungsimport_expense_enabled() && isModEnabled('expensereport')) {
-	$missingFields = AuvoRechnungsimportSchemaCheck::missingExtraFieldsOf($db, 'expensereport');
+	$missingFields = AuvoRechnungsimportSchemaCheck::missingExpenseReportExtraFields($db);
 	if (!empty($missingFields)) {
 		print '<div class="warning">'.$langs->trans('AuvoRechnungsimportSchemaMissingExtraFields', dol_escape_htmltag(implode(', ', $missingFields))).'</div>';
 	}

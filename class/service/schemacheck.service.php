@@ -33,39 +33,17 @@ class AuvoRechnungsimportSchemaCheck
 	);
 
 	/**
-	 * Extra fields the module creates when it is activated: element type => names. The expense report fields are only needed with
-	 * expense receipts switched on, the customer number field only when the customer number goes to an extra field.
+	 * Extra fields of the expense report that the module creates when it is activated (only needed with expense receipts on). The
+	 * customer number field has its own check, auvorechnungsimport_customer_no_field_exists().
 	 */
-	const EXTRAFIELDS = array(
-		'expensereport' => array('auvori_kind', 'auvori_title', 'auvori_soc', 'auvori_project', 'auvori_contact', 'auvori_destination'),
-		'societe' => array('auvori_customer_no'),
-	);
+	const EXPENSE_REPORT_EXTRAFIELDS = array('auvori_kind', 'auvori_title', 'auvori_soc', 'auvori_project', 'auvori_contact', 'auvori_destination');
 
-	/** @var array<string,bool>|null column (lower case) => true, null: not read yet */
+	/** @var array<string,bool>|false|null column (lower case) => true; false: the read failed; null: not read yet */
 	private static $columns = null;
-
-	/** @var bool The last read failed */
-	private static $failed = false;
-
-	/**
-	 * The update columns that are not among the existing ones (pure).
-	 *
-	 * @param array<int,string> $existing Names of the existing columns
-	 * @return array<string,string> column => update file
-	 */
-	public static function missing(array $existing)
-	{
-		$existing = array_flip(array_map('strtolower', $existing));
-		$missing = array();
-		foreach (self::UPDATE_COLUMNS as $column => $file) {
-			if (!isset($existing[$column])) $missing[$column] = $file;
-		}
-		return $missing;
-	}
 
 	/**
 	 * Whether the import table has the column; read once per request. False when the column is missing and when the query failed
-	 * (see failed()).
+	 * (missingColumns() tells the two apart).
 	 *
 	 * @param DoliDB $db
 	 * @param string $column Column name
@@ -74,58 +52,33 @@ class AuvoRechnungsimportSchemaCheck
 	public static function hasColumn($db, $column)
 	{
 		self::load($db);
-		return isset(self::$columns[strtolower($column)]);
+		return is_array(self::$columns) && isset(self::$columns[strtolower($column)]);
 	}
 
 	/**
-	 * Whether the structure of the table could not be read (a database error, not a missing column).
+	 * The update columns the database lacks.
 	 *
 	 * @param DoliDB $db
-	 * @return bool
-	 */
-	public static function failed($db)
-	{
-		self::load($db);
-		return self::$failed;
-	}
-
-	/**
-	 * The update columns the database lacks, empty when it is complete or could not be read (see failed()).
-	 *
-	 * @param DoliDB $db
-	 * @return array<string,string> column => update file
+	 * @return array<string,string>|null column => update file; null when the structure could not be read (a database error)
 	 */
 	public static function missingColumns($db)
 	{
 		self::load($db);
-		return self::$failed ? array() : self::missing(array_keys(self::$columns));
+		return is_array(self::$columns) ? array_diff_key(self::UPDATE_COLUMNS, self::$columns) : null;
 	}
 
 	/**
-	 * The extra fields of an element type that do not exist (pure).
-	 *
-	 * @param string            $elementType Element type, a key of EXTRAFIELDS
-	 * @param array<int,string> $existing    Names of the existing extra fields of that element type
-	 * @return array<int,string>
-	 */
-	public static function missingExtraFields($elementType, array $existing)
-	{
-		return array_values(array_diff(self::EXTRAFIELDS[$elementType] ?? array(), $existing));
-	}
-
-	/**
-	 * The module's extra fields of an element type that Dolibarr does not know (the module creates them when it is activated).
+	 * The extra fields of the expense report that Dolibarr does not know (the module creates them when it is activated).
 	 *
 	 * @param DoliDB $db
-	 * @param string $elementType Element type, a key of EXTRAFIELDS
 	 * @return array<int,string>
 	 */
-	public static function missingExtraFieldsOf($db, $elementType)
+	public static function missingExpenseReportExtraFields($db)
 	{
 		require_once DOL_DOCUMENT_ROOT.'/core/class/extrafields.class.php';
 		$extrafields = new ExtraFields($db);
-		$extrafields->fetch_name_optionals_label($elementType);
-		return self::missingExtraFields($elementType, array_keys($extrafields->attributes[$elementType]['label'] ?? array()));
+		$extrafields->fetch_name_optionals_label('expensereport');
+		return array_values(array_diff(self::EXPENSE_REPORT_EXTRAFIELDS, array_keys($extrafields->attributes['expensereport']['label'] ?? array())));
 	}
 
 	/**
@@ -136,7 +89,6 @@ class AuvoRechnungsimportSchemaCheck
 	public static function reset()
 	{
 		self::$columns = null;
-		self::$failed = false;
 	}
 
 	/**
@@ -146,12 +98,12 @@ class AuvoRechnungsimportSchemaCheck
 	private static function load($db)
 	{
 		if (self::$columns !== null) return;
-		self::$columns = array();
 		$resql = $db->DDLDescTable(MAIN_DB_PREFIX.self::TABLE);
 		if (!$resql) {
-			self::$failed = true;
+			self::$columns = false;
 			return;
 		}
+		self::$columns = array();
 		while ($row = $db->fetch_object($resql)) {
 			// MySQL answers with "Field", PostgreSQL with "attname".
 			$name = strtolower((string) ($row->Field ?? $row->attname ?? ''));

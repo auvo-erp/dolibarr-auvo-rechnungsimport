@@ -72,7 +72,6 @@ $all = array_merge(array('rowid', 'ref', 'status'), array_keys(AuvoRechnungsimpo
 AuvoRechnungsimportSchemaCheck::reset();
 $db = new SchemaStubDb($all);
 check(AuvoRechnungsimportSchemaCheck::missingColumns($db) === array(), 'complete schema: nothing missing');
-check(!AuvoRechnungsimportSchemaCheck::failed($db), 'complete schema: no failure');
 check(AuvoRechnungsimportSchemaCheck::hasColumn($db, 'doc_type') && AuvoRechnungsimportSchemaCheck::hasColumn($db, 'TRACE_ID'), 'columns are found, in any case');
 check($db->queries === 1, 'one query per request, not one per column');
 
@@ -100,21 +99,16 @@ AuvoRechnungsimportSchemaCheck::reset();
 $db = new SchemaStubDb(array('rowid', 'ref', 'status'));
 check(count(AuvoRechnungsimportSchemaCheck::missingColumns($db)) === count(AuvoRechnungsimportSchemaCheck::UPDATE_COLUMNS), 'the base table lacks every update column');
 
-// Extra fields.
-check(AuvoRechnungsimportSchemaCheck::missingExtraFields('expensereport', AuvoRechnungsimportSchemaCheck::EXTRAFIELDS['expensereport']) === array(), 'all expense report extra fields present: nothing missing');
-check(AuvoRechnungsimportSchemaCheck::missingExtraFields('expensereport', array('auvori_kind', 'auvori_title')) === array('auvori_soc', 'auvori_project', 'auvori_contact', 'auvori_destination'), 'missing expense report extra fields are listed');
-check(AuvoRechnungsimportSchemaCheck::missingExtraFields('societe', array('other')) === array('auvori_customer_no'), 'a missing customer number field');
-check(AuvoRechnungsimportSchemaCheck::missingExtraFields('unknown', array()) === array(), 'an unknown element type has nothing to check');
+// The extra fields of the expense report against the module descriptor that creates them.
 $moduleDescriptor = (string) file_get_contents(__DIR__.'/../core/modules/modAuvoRechnungsimport.class.php');
-foreach (AuvoRechnungsimportSchemaCheck::EXTRAFIELDS as $elementType => $names) {
-	foreach ($names as $name) check(strpos($moduleDescriptor, "'".$name."'") !== false, "extra field $name is created by the module descriptor");
+foreach (AuvoRechnungsimportSchemaCheck::EXPENSE_REPORT_EXTRAFIELDS as $name) {
+	check(strpos($moduleDescriptor, "'".$name."' => array(") !== false, "extra field $name is created by the module descriptor");
 }
 
 // A failed query is not a missing column.
 AuvoRechnungsimportSchemaCheck::reset();
 $db = new SchemaStubDb(null);
-check(AuvoRechnungsimportSchemaCheck::failed($db), 'failed query is reported as failed');
-check(AuvoRechnungsimportSchemaCheck::missingColumns($db) === array(), 'a failed query lists no missing columns');
+check(AuvoRechnungsimportSchemaCheck::missingColumns($db) === null, 'a failed query is reported as failed (null), not as missing columns');
 check(!AuvoRechnungsimportSchemaCheck::hasColumn($db, 'doc_type'), 'a failed query has no column (the callers stay on the safe side)');
 check($db->queries === 1, 'a failed read is not repeated within the request');
 AuvoRechnungsimportSchemaCheck::reset();
@@ -128,8 +122,7 @@ foreach (glob(__DIR__.'/../sql/update_*.sql') as $file) {
 }
 check($added !== array(), 'the update scripts were found');
 foreach ($added as $column => $file) {
-	check(isset(AuvoRechnungsimportSchemaCheck::UPDATE_COLUMNS[$column]), "update column $column ($file) is registered in the schema check");
-	check(AuvoRechnungsimportSchemaCheck::UPDATE_COLUMNS[$column] === $file, "update column $column is attributed to $file");
+	check((AuvoRechnungsimportSchemaCheck::UPDATE_COLUMNS[$column] ?? null) === $file, "update column $column ($file) is registered in the schema check with that file");
 }
 foreach (AuvoRechnungsimportSchemaCheck::UPDATE_COLUMNS as $column => $file) {
 	check(isset($added[$column]), "registered column $column exists in an update script");
