@@ -110,24 +110,42 @@ function auvorechnungsimport_mail_receipt_owner($headers, callable $lookup, $byS
 if (!defined('AUVORECHNUNGSIMPORT_MAIL_OPT_OUT_PARAM')) define('AUVORECHNUNGSIMPORT_MAIL_OPT_OUT_PARAM', 'AUVORECHNUNGSIMPORT_MAIL_RECEIPTS_OFF');
 
 /**
- * Whether an employee has opted out of receipts by email (#49). Their mails are then not imported at all.
+ * Whether an employee has opted out of receipts by email (#49). The stored value is the time of the acknowledgement of the duty
+ * to upload receipts (UTC), so it can be shown later.
  *
  * @param DoliDB $db
  * @param int    $userId Employee (Dolibarr user)
  * @param int    $entity Entity of the user parameter
- * @return bool
+ * @return bool|null null when the choice could not be read (a database error): the caller must not guess
  */
 function auvorechnungsimport_user_mail_opt_out($db, $userId, $entity)
 {
 	if ((int) $userId <= 0) return false;
 	$resql = $db->query("SELECT value FROM ".MAIN_DB_PREFIX."user_param WHERE fk_user = ".((int) $userId)." AND entity = ".((int) $entity)
 		." AND param = '".$db->escape(AUVORECHNUNGSIMPORT_MAIL_OPT_OUT_PARAM)."'");
-	$obj = $resql ? $db->fetch_object($resql) : null;
-	return $obj && (string) $obj->value === '1';
+	if (!$resql) return null;
+	$obj = $db->fetch_object($resql);
+	return $obj && trim((string) $obj->value) !== '';
 }
 
 /**
- * Save an employee's choice (the own receipts page). Switching it off removes the parameter.
+ * Whether a mail is not imported because the employee it is addressed to (To, never the sender) has opted out. The sender
+ * fallback of auvorechnungsimport_mail_receipt_owner() is left out on purpose: an employee who sends something to the collector
+ * themselves wants it imported.
+ *
+ * @param string   $headers Raw mail headers
+ * @param callable $lookup  see auvorechnungsimport_mail_receipt_owner()
+ * @param callable $optOut  function (int $userId): ?bool the choice of the employee, null when it could not be read
+ * @return bool|null null when the choice could not be read
+ */
+function auvorechnungsimport_mail_opted_out($headers, callable $lookup, callable $optOut)
+{
+	$owner = auvorechnungsimport_mail_receipt_owner($headers, $lookup, false);
+	return $owner > 0 ? $optOut($owner) : false;
+}
+
+/**
+ * Save an employee's choice (the own receipts page). The value is the time of the acknowledgement (UTC); switching it off removes the parameter.
  *
  * @param DoliDB $db
  * @param int    $userId Employee (Dolibarr user)
@@ -143,7 +161,7 @@ function auvorechnungsimport_set_user_mail_opt_out($db, $userId, $entity, $optOu
 	$ok = (bool) $db->query("DELETE FROM ".MAIN_DB_PREFIX."user_param WHERE ".$where);
 	if ($ok && $optOut) {
 		$ok = (bool) $db->query("INSERT INTO ".MAIN_DB_PREFIX."user_param (fk_user, entity, param, value) VALUES ("
-			.((int) $userId).", ".((int) $entity).", '".$db->escape(AUVORECHNUNGSIMPORT_MAIL_OPT_OUT_PARAM)."', '1')");
+			.((int) $userId).", ".((int) $entity).", '".$db->escape(AUVORECHNUNGSIMPORT_MAIL_OPT_OUT_PARAM)."', '".gmdate('Y-m-d H:i:s')."')");
 	}
 	if (!$ok) {
 		$db->rollback();

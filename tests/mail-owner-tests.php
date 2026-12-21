@@ -99,21 +99,21 @@ class OptOutDb
 		if ($this->failOn !== '' && strpos($sql, $this->failOn) === 0) return false;
 		if (preg_match('/^SELECT value .*fk_user = (\d+) AND entity = (\d+) AND param = \'AUVORECHNUNGSIMPORT_MAIL_RECEIPTS_OFF\'/', $sql, $m)) {
 			$key = $m[1].':'.$m[2];
-			return isset($this->params[$key]) ? array((object) array('value' => $this->params[$key])) : array();
+			return (object) array('rows' => isset($this->params[$key]) ? array((object) array('value' => $this->params[$key])) : array());
 		}
 		if (preg_match('/^DELETE .*fk_user = (\d+) AND entity = (\d+) AND param = \'AUVORECHNUNGSIMPORT_MAIL_RECEIPTS_OFF\'/', $sql, $m)) {
 			unset($this->params[$m[1].':'.$m[2]]);
 			return true;
 		}
-		if (preg_match('/^INSERT INTO llx_user_param .*VALUES \((\d+), (\d+), \'AUVORECHNUNGSIMPORT_MAIL_RECEIPTS_OFF\', \'1\'\)/', $sql, $m)) {
-			$this->params[$m[1].':'.$m[2]] = '1';
+		if (preg_match('/^INSERT INTO llx_user_param .*VALUES \((\d+), (\d+), \'AUVORECHNUNGSIMPORT_MAIL_RECEIPTS_OFF\', \'(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\'\)/', $sql, $m)) {
+			$this->params[$m[1].':'.$m[2]] = $m[3];
 			return true;
 		}
 		return true;
 	}
-	public function fetch_object(&$resql)
+	public function fetch_object($resql)
 	{
-		return array_shift($resql);
+		return array_shift($resql->rows);
 	}
 }
 $odb = new OptOutDb();
@@ -122,15 +122,33 @@ check(auvorechnungsimport_set_user_mail_opt_out($odb, 11, 1, true) === true, 'op
 check(auvorechnungsimport_user_mail_opt_out($odb, 11, 1) === true, 'opt-out: the stored choice is read');
 check(auvorechnungsimport_user_mail_opt_out($odb, 14, 1) === false, 'opt-out: another employee is not affected');
 check(auvorechnungsimport_user_mail_opt_out($odb, 11, 2) === false, 'opt-out: another entity is not affected');
-check(auvorechnungsimport_set_user_mail_opt_out($odb, 11, 1, true) === true && count(array_filter($odb->params, function ($v) { return $v === '1'; })) === 1, 'opt-out: saving twice keeps one row');
+check(auvorechnungsimport_set_user_mail_opt_out($odb, 11, 1, true) === true && count($odb->params) === 1, 'opt-out: saving twice keeps one row');
 check(auvorechnungsimport_set_user_mail_opt_out($odb, 11, 1, false) === true && auvorechnungsimport_user_mail_opt_out($odb, 11, 1) === false, 'opt-out: switching it off removes the choice');
 check(auvorechnungsimport_user_mail_opt_out($odb, 0, 1) === false && auvorechnungsimport_set_user_mail_opt_out($odb, 0, 1, true) === false, 'opt-out: no user, no choice');
 $odb = new OptOutDb();
 $odb->failOn = 'INSERT';
 check(auvorechnungsimport_set_user_mail_opt_out($odb, 11, 1, true) === false && end($odb->queries) === 'ROLLBACK' && !in_array('COMMIT', $odb->queries, true), 'opt-out: a failed write is rolled back, not committed');
 $odb = new OptOutDb();
-$odb->params['11:1'] = 'something';
-check(auvorechnungsimport_user_mail_opt_out($odb, 11, 1) === false, 'opt-out: only the value 1 counts');
+auvorechnungsimport_set_user_mail_opt_out($odb, 11, 1, true);
+check(preg_match('/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/', $odb->params['11:1']) === 1, 'opt-out: the acknowledgement time is stored with the choice');
+$odb = new OptOutDb();
+$odb->params['11:1'] = '';
+check(auvorechnungsimport_user_mail_opt_out($odb, 11, 1) === false, 'opt-out: an empty value is not an opt-out');
+$odb = new OptOutDb();
+$odb->failOn = 'SELECT';
+check(auvorechnungsimport_user_mail_opt_out($odb, 11, 1) === null, 'opt-out: a failed read is unknown (null), not "not opted out"');
+
+// The decision for a mail: the employee in To decides, never the sender, and an unknown choice stays unknown.
+$optedOut = array(11 => true, 14 => false);
+$optOut = function ($userId) use ($optedOut) {
+	return $optedOut[$userId] ?? false;
+};
+check(auvorechnungsimport_mail_opted_out("To: volker@club.de\r\nFrom: x@y.de", $lookup, $optOut) === true, 'mail: addressed to an employee who opted out is not imported');
+check(auvorechnungsimport_mail_opted_out("To: thomas@club.de\r\nFrom: x@y.de", $lookup, $optOut) === false, 'mail: addressed to an employee who did not opt out is imported');
+check(auvorechnungsimport_mail_opted_out("To: info@club.de\r\nFrom: volker@club.de", $lookup, $optOut) === false, 'mail: sent by an employee who opted out, to nobody of them, is imported (the sender is not the addressee)');
+check(auvorechnungsimport_mail_opted_out("To: twice@club.de", $lookup, $optOut) === false, 'mail: two employees in To, no owner, nothing skipped');
+check(auvorechnungsimport_mail_opted_out("To: volker@club.de", $lookup, function ($userId) { return null; }) === null, 'mail: an unreadable choice is passed on as unknown');
+check(auvorechnungsimport_mail_opted_out("To: info@club.de", $lookup, function ($userId) { return null; }) === false, 'mail: the choice is only read when a mail belongs to an employee');
 
 if ($failures) {
 	echo "mail-owner-tests: $failures of $checks checks FAILED\n";
