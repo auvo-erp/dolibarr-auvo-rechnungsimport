@@ -55,18 +55,19 @@ function auvorechnungsimport_has_trace_id_column($db)
 
 /**
  * Id of an import that already carries this trace ID (Message-ID) in the current entity, 0 for none. The same mail can reach
- * the collector more than once (the same message in the mailboxes of two recipients); the hook then does not assign it to an employee; the import rows of a mail that failed are
- * rolled back with the collector's transaction, so a hit means the mail was imported completely. The column has no index: one
- * scan per mail.
+ * the collector more than once, for example as the message in the mailboxes of two recipients. A hit means the mail was
+ * imported completely: the import rows of a mail that failed are rolled back with the collector's transaction. With or
+ * without angle brackets finds it. The column has no index: one scan per employee mail.
  *
  * @param DoliDB $db
  * @param string $traceId As stored (see auvorechnungsimport_trace_id_clean())
- * @return int|null null when the lookup failed: the caller imports as before (the file hash check still applies)
+ * @return int|null null when the lookup failed: the caller treats the mail as new (the file hash check still applies)
  */
 function auvorechnungsimport_find_import_by_trace_id($db, $traceId)
 {
-	if ($traceId === '' || !auvorechnungsimport_has_trace_id_column($db)) return 0;
-	$resql = $db->query("SELECT rowid FROM ".MAIN_DB_PREFIX."auvorechnungsimport_importedinvoice WHERE trace_id = '".$db->escape($traceId)."'"
+	$bare = auvorechnungsimport_trace_id_search($traceId);
+	if ($bare === '' || !auvorechnungsimport_has_trace_id_column($db)) return 0;
+	$resql = $db->query("SELECT rowid FROM ".MAIN_DB_PREFIX."auvorechnungsimport_importedinvoice WHERE trace_id IN ('".$db->escape($bare)."', '<".$db->escape($bare).">')"
 		." AND entity IN (".getEntity('importedinvoice').")".$db->plimit(1));
 	if (!$resql) return null;
 	$obj = $db->fetch_object($resql);

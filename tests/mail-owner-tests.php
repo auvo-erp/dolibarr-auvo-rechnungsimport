@@ -163,6 +163,7 @@ check(auvorechnungsimport_mail_opted_out("To: thomas@club.de\r\nFrom: x@y.de", $
 check(auvorechnungsimport_mail_opted_out("To: info@club.de\r\nFrom: volker@club.de", $lookup, $optOut) === false, 'mail: sent by an employee who opted out, to nobody of them, is imported (the sender is not the addressee)');
 check(auvorechnungsimport_mail_opted_out("To: twice@club.de", $lookup, $optOut) === false, 'mail: two employees in To, no owner, nothing skipped');
 check(auvorechnungsimport_mail_receipt_owner("To: volker@club.de, info@club.de", $lookup) === 0, 'owner: a colleague of the same domain in To means no owner (goes to accounting)');
+check(auvorechnungsimport_mail_receipt_owner("To: nina@gmail.com, friend@gmail.com", function ($a) { return $a === 'nina@gmail.com' ? array(21) : array(); }) === 21, 'owner: another recipient at a public mail provider is no colleague');
 check(auvorechnungsimport_mail_receipt_owner("To: volker@club.de, rechnung@lieferant.de", $lookup) === 11, 'owner: a recipient of another domain does not matter');
 check(auvorechnungsimport_mail_receipt_owner("To: volker@club.de, volker+x@club.de", $lookup) === 11, 'owner: the employee twice is still alone');
 check(auvorechnungsimport_mail_opted_out("To: volker@club.de, info@club.de", $lookup, $optOut) === false, 'mail: a colleague of the same domain in To means probably not private, imported');
@@ -202,7 +203,7 @@ class TraceDb
 		if ($this->fail) return false;
 		$hit = array();
 		foreach ($this->rows as $id => $trace) {
-			if (strpos($sql, "trace_id = '".addslashes($trace)."'") !== false) $hit[] = (object) array('rowid' => $id);
+			if (preg_match("/trace_id IN \\('([^']*)', '([^']*)'\\)/", $sql, $q) && in_array($trace, array($q[1], $q[2]), true)) $hit[] = (object) array('rowid' => $id);
 		}
 		return (object) array('rows' => $hit);
 	}
@@ -214,6 +215,7 @@ class TraceDb
 $tdb = new TraceDb();
 $tdb->rows = array(7 => '<same@x.de>');
 check(auvorechnungsimport_find_import_by_trace_id($tdb, '<same@x.de>') === 7, 'same mail: an import with this Message-ID is found');
+check(auvorechnungsimport_find_import_by_trace_id($tdb, 'same@x.de') === 7, 'same mail: found with or without angle brackets');
 check(auvorechnungsimport_find_import_by_trace_id($tdb, '<other@x.de>') === 0, 'same mail: another Message-ID is a new mail');
 check(auvorechnungsimport_find_import_by_trace_id($tdb, '') === 0 && strpos($tdb->sql, '<other@x.de>') !== false, 'same mail: no Message-ID, no lookup (a mail without one is always imported)');
 check(strpos($tdb->sql, 'entity IN (1)') !== false, 'same mail: only the current entity');

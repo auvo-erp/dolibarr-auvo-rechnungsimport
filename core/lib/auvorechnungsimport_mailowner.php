@@ -80,6 +80,16 @@ function auvorechnungsimport_mail_address_variants($address)
 }
 
 /**
+ * Public mail providers: an address there says nothing about a company, so the "same domain" rule does not apply to them.
+ *
+ * @return string[]
+ */
+function auvorechnungsimport_public_mail_domains()
+{
+	return array('gmail.com', 'googlemail.com', 'outlook.com', 'hotmail.com', 'live.com', 'yahoo.com', 'icloud.com', 'gmx.de', 'gmx.net', 'web.de', 't-online.de', 'freenet.de', 'proton.me', 'protonmail.com');
+}
+
+/**
  * The employee a mail belongs to, 0 for none (see the rule above). Also 0 when To holds another recipient of the employee's
  * domain: such a mail is probably not private.
  *
@@ -113,7 +123,7 @@ function auvorechnungsimport_mail_receipt_owner($headers, callable $lookup, $byS
 			// accounting, not to "my receipts"). Recipients of other domains do not matter.
 			foreach ($addresses as $address) {
 				$domain = substr(strrchr($address, '@'), 1);
-				if (isset($domainOf[$owner][$domain]) && !array_filter(auvorechnungsimport_mail_address_variants($address), function ($v) use ($lookup, $owner) {
+				if (!in_array($domain, auvorechnungsimport_public_mail_domains(), true) && isset($domainOf[$owner][$domain]) && !array_filter(auvorechnungsimport_mail_address_variants($address), function ($v) use ($lookup, $owner) {
 					return in_array($owner, array_map('intval', (array) $lookup($v)), true);
 				})) return 0;
 			}
