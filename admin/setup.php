@@ -136,6 +136,23 @@ if ($action == 'testreminder') {
 }
 
 llxHeader('', 'AuvoRechnungsimport');
+// One warning for a database that lacks the columns of a later version (the update scripts run when the module is activated).
+if (AuvoRechnungsimportSchemaCheck::failed($db)) {
+	print '<div class="error">'.$langs->trans('AuvoRechnungsimportSchemaCheckFailed').'</div>';
+} else {
+	$missingColumns = AuvoRechnungsimportSchemaCheck::missingColumns($db);
+	if (!empty($missingColumns)) {
+		print '<div class="warning">'.$langs->trans('AuvoRechnungsimportSchemaMissing', dol_escape_htmltag(implode(', ', array_keys($missingColumns))), dol_escape_htmltag(implode(', ', array_unique($missingColumns)))).'</div>';
+	}
+}
+// The extra fields of the expense report (only with expense receipts on) come with the activation as well.
+if (auvorechnungsimport_expense_enabled()) {
+	$missingFields = AuvoRechnungsimportSchemaCheck::missingExtraFieldsOf($db, 'expensereport');
+	if (!empty($missingFields)) {
+		print '<div class="warning">'.$langs->trans('AuvoRechnungsimportSchemaMissingExtraFields', dol_escape_htmltag(implode(', ', $missingFields))).'</div>';
+	}
+}
+
 print load_fiche_titre($langs->trans('ModuleAuvoRechnungsimportName'), '<a href="'.DOL_URL_ROOT.'/admin/modules.php?restore_lastsearch_values=1">'.$langs->trans('BackToModuleList').'</a>', 'title_setup');
 $adminCssPath = __DIR__.'/../css/auvorechnungsimport_admin.css';
 $adminCssVersion = is_file($adminCssPath) ? filemtime($adminCssPath) : 1;

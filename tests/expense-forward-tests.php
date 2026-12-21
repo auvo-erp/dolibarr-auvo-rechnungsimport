@@ -39,12 +39,16 @@ class StubDb
 		if (strpos($resql['sql'], MAIN_DB_PREFIX.'user ') !== false) return $this->employeeActive ? 1 : 0;
 		return $resql['sql'] === 'describe' ? 1 : 0; // the doc_type column exists
 	}
+	/** @var array<int,object> Rows of the described table, handed out once per DDLDescTable() */
+	public $describeRows = array();
 	public function fetch_object($resql)
 	{
+		if ($resql['sql'] === 'describe') return array_shift($this->describeRows);
 		return (object) array('doc_type' => $this->docType, 'fk_user_expense' => $this->owner);
 	}
-	public function DDLDescTable($table, $field)
+	public function DDLDescTable($table, $field = '')
 	{
+		$this->describeRows = array((object) array('Field' => 'rowid'), (object) array('Field' => 'doc_type'));
 		return array('sql' => 'describe');
 	}
 	public function escape($text)

@@ -717,6 +717,7 @@ jedes Modul bleibt einzeln installier- und entfernbar.
 
 ### 1.2.0 (in Arbeit)
 
+- Neu: Das Setup warnt, wenn in der Datenbank Spalten späterer Modulversionen fehlen (Modul einmal deaktivieren und aktivieren); ein Lesefehler wird getrennt gemeldet. Auch fehlende Zusatzfelder der Spesenabrechnung werden gemeldet. Intern: Die Spaltenprüfung steht in einer Klasse und fragt die Tabelle einmal je Request ab (#41 S).
 - Neu: Positionen werden auch aus Tabellen ohne Einzelpreis gelesen (Menge, Text, USt-Satz, Zeilensumme, z. B. Mobilfunkrechnungen), wenn die Summe der Zeilen als Betrag auf der Rechnung steht.
 - Behoben: Die Schreibweise „Rechnungs-Nummer“ (mit Bindestrich) wird als Rechnungsnummer erkannt.
 - Behoben: „Nettorechnungsbetrag“ wird nicht mehr als Bruttobetrag gelesen; steht der USt-Satz vor dem Betrag, wird er als Nettosumme erkannt.

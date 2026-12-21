@@ -52,7 +52,7 @@ class DocTypeTestDb
 	public function DDLDescTable($table, $field = '')
 	{
 		$this->queries[] = 'DESC '.$table.' '.$field;
-		return array('doc_type');
+		return array((object) array('Field' => 'rowid'), (object) array('Field' => 'doc_type'));
 	}
 
 	/**
