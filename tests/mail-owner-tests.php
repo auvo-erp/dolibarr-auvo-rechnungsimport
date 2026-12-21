@@ -162,6 +162,9 @@ check(auvorechnungsimport_mail_opted_out("To: volker@club.de\r\nFrom: x@y.de", $
 check(auvorechnungsimport_mail_opted_out("To: thomas@club.de\r\nFrom: x@y.de", $lookup, $optOut) === false, 'mail: addressed to an employee who did not opt out is imported');
 check(auvorechnungsimport_mail_opted_out("To: info@club.de\r\nFrom: volker@club.de", $lookup, $optOut) === false, 'mail: sent by an employee who opted out, to nobody of them, is imported (the sender is not the addressee)');
 check(auvorechnungsimport_mail_opted_out("To: twice@club.de", $lookup, $optOut) === false, 'mail: two employees in To, no owner, nothing skipped');
+check(auvorechnungsimport_mail_opted_out("To: volker@club.de, info@club.de", $lookup, $optOut) === false, 'mail: a colleague of the same domain in To means probably not private, imported');
+check(auvorechnungsimport_mail_opted_out("To: volker@club.de, rechnung@lieferant.de", $lookup, $optOut) === true, 'mail: another recipient of a different domain does not stop the opt-out');
+check(auvorechnungsimport_mail_opted_out("To: volker+belege@club.de, volker@club.de", $lookup, $optOut) === true, 'mail: the same employee twice (plus address) is still alone');
 check(auvorechnungsimport_mail_opted_out("To: volker@club.de", $lookup, function ($userId) { return null; }) === null, 'mail: an unreadable choice is passed on as unknown');
 check(auvorechnungsimport_mail_opted_out("To: info@club.de", $lookup, function ($userId) { return null; }) === false, 'mail: the choice is only read when a mail belongs to an employee');
 

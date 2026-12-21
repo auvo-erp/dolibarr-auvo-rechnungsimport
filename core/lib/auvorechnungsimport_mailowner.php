@@ -131,7 +131,8 @@ function auvorechnungsimport_user_mail_opt_out($db, $userId, $entity)
 }
 
 /**
- * Whether a mail is not imported because the employee it is addressed to (To, never the sender) has opted out. The sender
+ * Whether a mail is not imported because the employee it is addressed to (To, never the sender) has opted out, unless another
+ * recipient is from the same domain (probably not a private mail). The sender
  * fallback of auvorechnungsimport_mail_receipt_owner() is left out on purpose: an employee who sends something to the collector
  * themselves wants it imported.
  *
@@ -143,7 +144,22 @@ function auvorechnungsimport_user_mail_opt_out($db, $userId, $entity)
 function auvorechnungsimport_mail_opted_out($headers, callable $lookup, callable $optOut)
 {
 	$owner = auvorechnungsimport_mail_receipt_owner($headers, $lookup, false);
-	return $owner > 0 ? $optOut($owner) : false;
+	if ($owner <= 0) return false;
+	// Another recipient from the company of the employee: probably not a private mail, so it is imported.
+	$ownDomains = array();
+	$others = array();
+	foreach (auvorechnungsimport_mail_header_addresses($headers, 'To') as $address) {
+		$isOwn = false;
+		foreach (auvorechnungsimport_mail_address_variants($address) as $variant) {
+			if (in_array($owner, array_map('intval', (array) $lookup($variant)), true)) $isOwn = true;
+		}
+		if ($isOwn) $ownDomains[substr(strrchr($address, '@'), 1)] = true;
+		else $others[] = substr(strrchr($address, '@'), 1);
+	}
+	foreach ($others as $domain) {
+		if (isset($ownDomains[$domain])) return false;
+	}
+	return $optOut($owner);
 }
 
 /**

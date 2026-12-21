@@ -5,7 +5,7 @@ ModuleAuvoRechnungsimportDesc=Eingangsrechnungen per Upload erfassen: liest XRec
 
 AuvoRechnungsimportUpload=Rechnungen hochladen (PDF, ZUGFeRD/Factur-X, XRechnung-XML)
 AuvoRechnungsimportMailPrefTitle=Belege per E-Mail
-AuvoRechnungsimportMailPrefHelp=Mails an Ihre Adresse (Empfänger im An-Feld) mit Belegen im Anhang übernimmt der E-Mail-Kollektor als Ihre Belege. Wenn Sie das nicht möchten, können Sie es abschalten. Dann werden solche Mails nicht übernommen, auch keine Rechnungen von Lieferanten, die an Sie gehen. Was Sie selbst an den Kollektor senden, wird weiter übernommen.
+AuvoRechnungsimportMailPrefHelp=Mails an Ihre Adresse (Empfänger im An-Feld) mit Belegen im Anhang übernimmt der E-Mail-Kollektor als Ihre Belege. Wenn Sie das nicht möchten, können Sie es abschalten. Dann werden solche Mails nicht übernommen, auch keine Rechnungen von Lieferanten, die an Sie gehen. Steht im An-Feld auch ein Kollege aus Ihrer Firmendomain, gilt die Mail nicht als privat und wird übernommen. Was Sie selbst an den Kollektor senden, wird weiter übernommen.
 AuvoRechnungsimportMailPrefOff=Belege nicht per E-Mail übernehmen
 AuvoRechnungsimportMailPrefAck=Ich bin mir bewusst, dass es meine Pflicht ist, betriebsrelevante Belege selbst über den Upload hier einzureichen.
 AuvoRechnungsimportMailPrefAckMissing=Zum Abschalten bitte bestätigen, dass Sie betriebsrelevante Belege selbst hochladen müssen.
