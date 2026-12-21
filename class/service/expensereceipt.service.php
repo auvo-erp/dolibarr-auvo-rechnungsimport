@@ -9,6 +9,7 @@
 require_once dirname(__DIR__, 2).'/core/lib/auvorechnungsimport_doctype.php';
 require_once dirname(__DIR__, 2).'/core/lib/auvorechnungsimport_text.php';
 require_once dirname(__DIR__, 2).'/core/lib/auvorechnungsimport_amounts.php';
+require_once __DIR__.'/importstatus.service.php';
 require_once __DIR__.'/leftoutlines.service.php';
 require_once __DIR__.'/expenseforward.service.php';
 
@@ -61,7 +62,7 @@ class AuvoRechnungsimportExpenseReceiptService
 	{
 		return auvorechnungsimport_normalize_doc_type($docType) === AUVORECHNUNGSIMPORT_DOC_TYPE_EXPENSE
 			&& (int) $ownerId > 0 && (int) $ownerId === (int) $userId
-			&& in_array((int) $status, AuvoRechnungsimportExpenseForwardService::FORWARDABLE_STATUSES, true); // still open, nothing created yet
+			&& AuvoRechnungsimportImportStatusRules::allows('forward', $status); // still open, nothing created yet
 	}
 
 	/**

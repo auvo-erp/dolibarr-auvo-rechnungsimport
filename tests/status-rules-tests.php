@@ -35,7 +35,7 @@ for ($s = 0; $s <= 9; $s++) {
 	check($R::allows('confirmspam', $s) === ($s === 5) && $R::allows('releasespam', $s) === ($s === 5), 'spam actions only in review of spam, status '.$s);
 	check($R::allows('confirmduplicate', $s) === in_array($s, array(1, 3, 9), true), 'confirm duplicate in status '.$s);
 	check($R::allows('forward', $s) === in_array($s, array(1, 3, 9), true), 'forward in status '.$s);
-	check($R::isSpamOrDuplicate($s) === in_array($s, array(5, 6, 7, 8), true), 'spam or duplicate: status '.$s);
+	check($R::isSpamDuplicateOrRejected($s) === in_array($s, array(5, 6, 7, 8), true), 'spam or duplicate: status '.$s);
 }
 check(!$R::allows('unknown', 1), 'an unknown action is never possible');
 

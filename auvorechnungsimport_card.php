@@ -154,7 +154,7 @@ function auvorechnungsimport_card_report_order_result($result, $langs)
 	}
 }
 
-if (AuvoRechnungsimportImportStatusRules::isSpamOrDuplicate((int) $object->status)
+if (AuvoRechnungsimportImportStatusRules::isSpamDuplicateOrRejected((int) $object->status)
 	&& in_array($action, array('createinvoice', 'createinvoice_validate', 'reprocess', 'attachpdf'), true)) {
 	accessforbidden('Spam and duplicate imports are not available for invoice processing');
 }

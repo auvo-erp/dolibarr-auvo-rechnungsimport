@@ -56,7 +56,7 @@ class AuvoRechnungsimportImportStatusRules
 	 * @param int $status Status of the import
 	 * @return bool
 	 */
-	public static function isSpamOrDuplicate($status)
+	public static function isSpamDuplicateOrRejected($status)
 	{
 		return in_array((int) $status, array(self::SPAM_REVIEW, self::DUPLICATE, self::SPAM_CONFIRMED, self::REJECTED), true);
 	}
@@ -91,6 +91,6 @@ class AuvoRechnungsimportImportStatusRules
 		if ($status === self::IMPORTED) {
 			return (bool) $hasResult;
 		}
-		return in_array($status, array(self::QUEUED, self::PROCESSING, self::SPAM_REVIEW, self::SPAM_CONFIRMED, self::DUPLICATE, self::REJECTED), true);
+		return $status === self::QUEUED || $status === self::PROCESSING || self::isSpamDuplicateOrRejected($status);
 	}
 }

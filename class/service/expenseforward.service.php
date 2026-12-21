@@ -20,7 +20,7 @@ require_once __DIR__.'/expensereceipt.service.php';
  */
 class AuvoRechnungsimportExpenseForwardService
 {
-	/** Statuses from which an import can be forwarded or given back: still open, nothing created from it yet. */
+	/** Statuses from which an import can be forwarded or given back (still open, nothing created from it yet), for the SQL guard; the decisions read the table. */
 	const FORWARDABLE_STATUSES = AuvoRechnungsimportImportStatusRules::FORWARDABLE;
 
 	/**
@@ -40,7 +40,7 @@ class AuvoRechnungsimportExpenseForwardService
 	{
 		if (!$enabled) return 'AuvoRechnungsimportExpenseDisabled';
 		if (!$canWrite) return 'NotEnoughPermissions';
-		if ((int) $supplierInvoiceId > 0 || !in_array((int) $status, self::FORWARDABLE_STATUSES, true)) return 'AuvoRechnungsimportForwardWrongStatus';
+		if ((int) $supplierInvoiceId > 0 || !AuvoRechnungsimportImportStatusRules::allows('forward', $status)) return 'AuvoRechnungsimportForwardWrongStatus';
 		if ((int) $employeeId <= 0 || !$employeeActive) return 'AuvoRechnungsimportForwardNoEmployee';
 		if (auvorechnungsimport_normalize_doc_type($docType) === AUVORECHNUNGSIMPORT_DOC_TYPE_EXPENSE && (int) $employeeId === (int) $currentOwnerId) return 'AuvoRechnungsimportForwardSameEmployee';
 		return '';
@@ -63,7 +63,7 @@ class AuvoRechnungsimportExpenseForwardService
 		if (!$enabled) return 'AuvoRechnungsimportExpenseDisabled';
 		if (!$canWrite && !$isOwner) return 'NotEnoughPermissions';
 		if (auvorechnungsimport_normalize_doc_type($docType) !== AUVORECHNUNGSIMPORT_DOC_TYPE_EXPENSE) return 'AuvoRechnungsimportGiveBackNotReceipt';
-		if ((int) $supplierInvoiceId > 0 || !in_array((int) $status, self::FORWARDABLE_STATUSES, true)) return 'AuvoRechnungsimportForwardWrongStatus';
+		if ((int) $supplierInvoiceId > 0 || !AuvoRechnungsimportImportStatusRules::allows('forward', $status)) return 'AuvoRechnungsimportForwardWrongStatus';
 		return '';
 	}
 
