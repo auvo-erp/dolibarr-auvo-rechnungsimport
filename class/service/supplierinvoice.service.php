@@ -181,6 +181,8 @@ class AuvoRechnungsimportSupplierInvoiceService
 		}
 		$updateBuyprice = $command->updateBuyprice && $canUpdateBuyprice && $updateBuypriceMode !== 'deny' && !$isCreditNote;
 		$productTypes = array();
+		$buypriceWritten = array(); // article id => a line of this invoice already wrote its purchase price
+		$productIdsByNewRef = array(); // new reference key => id of the article created for it by an earlier line
 		foreach ($invoiceLines as $i => $line) {
 			$submittedLine = $request->lines[$i] ?? array();
 			if (!empty($submittedLine['deleted'])) continue;
@@ -224,17 +226,31 @@ class AuvoRechnungsimportSupplierInvoiceService
 			// New simple product from the line (ref, label, type from the review); the supplier price
 			// and the line mapping below make the next invoice of this supplier find it.
 			$newProductCreated = false;
+			$reusesNewProduct = false;
 			if ($mode === 'book' && $fkProduct <= 0 && !empty($submittedLine['create_product']) && $command->canCreateNewProduct) {
-				$productErrors = array();
-				$fkProduct = auvorechnungsimport_create_product($db, $user, (string) ($submittedLine['new_product_ref'] ?? ''), (string) ($submittedLine['new_product_label'] ?? $line['label']), (int) ($submittedLine['new_product_type'] ?? 0), $line, $productErrors, auvorechnungsimport_buy_account_value($command->newProductBuyAccountMode, (string) ($submittedLine['new_product_account'] ?? '')));
-				if ($fkProduct <= 0) {
-					$invoice->errors[] = $langs->trans('AuvoRechnungsimportErrCreateProduct', (string) ($submittedLine['new_product_ref'] ?? ''));
-					$invoice->errors = array_merge($invoice->errors, $productErrors);
-					$result = -1;
-					break;
+				// A later line books on the article an earlier line created when it is the same article: a reference typed in
+				// decides (never two articles with one reference), without one the setting AUVORECHNUNGSIMPORT_NEW_PRODUCT_REF_MODE
+				// groups by supplier article number. Mirrored in js/auvorechnungsimport_review.js (newArticleKey()).
+				$typedKey = auvorechnungsimport_new_product_ref_key($submittedLine['new_product_ref'] ?? '');
+				$groupKey = auvorechnungsimport_new_product_group_key($command->newProductRefMode, (string) ($line['ref_supplier'] ?? ''), (string) ($line['label'] ?? ''));
+				$articleKey = $typedKey !== '' ? 'n:'.$typedKey : ($groupKey !== '' ? 's:'.$groupKey : '');
+				if ($articleKey !== '' && isset($productIdsByNewRef[$articleKey])) {
+					$fkProduct = $productIdsByNewRef[$articleKey];
+					$reusesNewProduct = true;
+				} else {
+					$productErrors = array();
+					$fkProduct = auvorechnungsimport_create_product($db, $user, (string) ($submittedLine['new_product_ref'] ?? ''), (string) ($submittedLine['new_product_label'] ?? $line['label']), (int) ($submittedLine['new_product_type'] ?? 0), $line, $productErrors, auvorechnungsimport_buy_account_value($command->newProductBuyAccountMode, (string) ($submittedLine['new_product_account'] ?? '')));
+					if ($fkProduct <= 0) {
+						$invoice->errors[] = $langs->trans('AuvoRechnungsimportErrCreateProduct', (string) ($submittedLine['new_product_ref'] ?? ''));
+						$invoice->errors = array_merge($invoice->errors, $productErrors);
+						$result = -1;
+						break;
+					}
+					$newProductCreated = true;
+					$createdProduct = new Product($db);
+					$createdProducts[] = $createdProduct->fetch($fkProduct) > 0 ? $createdProduct->ref : (string) ($submittedLine['new_product_ref'] ?? '');
+					if ($articleKey !== '') $productIdsByNewRef[$articleKey] = $fkProduct;
 				}
-				$newProductCreated = true;
-				$createdProducts[] = (string) $submittedLine['new_product_ref'];
 			}
 			// Variant planning can come back empty: never book a line without a product silently.
 			if ($mode === 'book' && $fkProduct <= 0) {
@@ -274,10 +290,16 @@ class AuvoRechnungsimportSupplierInvoiceService
 				$result = -1;
 				break;
 			}
-			if (($updateBuyprice || $newProductCreated) && $fkProduct > 0 && $line['price'] > 0 && $line['qty'] != 0 && auvorechnungsimport_update_buyprice($db, $user, $supplierId, $fkProduct, $line) < 0) {
-				$invoice->errors[] = $langs->trans('AuvoRechnungsimportErrBuyprice', $line['label']);
-				$result = -1;
-				break;
+			// One price row per product and supplier. A line without a quantity or a price carries no purchase price. A line booked on
+			// the article an earlier line of this invoice created only writes its price when that earlier line wrote none
+			// (see auvorechnungsimport_should_write_buyprice()).
+			if ($fkProduct > 0 && auvorechnungsimport_should_write_buyprice((bool) $updateBuyprice, $newProductCreated, $reusesNewProduct, isset($buypriceWritten[$fkProduct]), (float) $line['price'], (float) $line['qty'])) {
+				if (auvorechnungsimport_update_buyprice($db, $user, $supplierId, $fkProduct, $line) < 0) {
+					$invoice->errors[] = $langs->trans('AuvoRechnungsimportErrBuyprice', $line['label']);
+					$result = -1;
+					break;
+				}
+				$buypriceWritten[$fkProduct] = true;
 			}
 		}
 

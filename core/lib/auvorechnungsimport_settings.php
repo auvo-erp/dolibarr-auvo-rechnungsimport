@@ -39,6 +39,7 @@ function auvorechnungsimport_setting_defaults()
 		'AUVORECHNUNGSIMPORT_NEW_PRODUCT_TYPE' => 'auto',
 		'AUVORECHNUNGSIMPORT_NEW_PRODUCT_BUY_ACCOUNT' => 'hide',
 		'AUVORECHNUNGSIMPORT_NEW_PRODUCT_REF_REQUIRED' => 0,
+		'AUVORECHNUNGSIMPORT_NEW_PRODUCT_REF_MODE' => 'supplier',
 		'AUVORECHNUNGSIMPORT_HASHCHECK_IMPORTS' => 1,
 		'AUVORECHNUNGSIMPORT_HASHCHECK_ECM' => 1,
 		'AUVORECHNUNGSIMPORT_ALLOW_RELEASE_ORDER_BUTTON' => 1,
@@ -293,6 +294,19 @@ function auvorechnungsimport_setting_int($name)
 function auvorechnungsimport_new_product_ref_required_setting()
 {
 	return auvorechnungsimport_setting_flag('AUVORECHNUNGSIMPORT_NEW_PRODUCT_REF_REQUIRED');
+}
+
+/**
+ * How the reference of a new article is made: 'supplier' = the supplier's article number is suggested (lines with the
+ * same number are one article), 'scheme_one' = our own scheme or the numbering mask, lines with the same supplier
+ * number are one article, 'scheme_split' = our own scheme, lines with the same supplier number but another description
+ * are separate articles.
+ *
+ * @return string
+ */
+function auvorechnungsimport_new_product_ref_mode_setting()
+{
+	return auvorechnungsimport_setting_choice('AUVORECHNUNGSIMPORT_NEW_PRODUCT_REF_MODE', array('supplier', 'scheme_one', 'scheme_split'));
 }
 
 /**

@@ -661,6 +661,7 @@ if (in_array($action, array('createinvoice', 'createinvoice_validate'), true) &&
 		$command->updateBuyprice = $reviewRequest->updateBuyprice;
 		$command->canCreateProduct = $canCreateProduct;
 		$command->canCreateNewProduct = $canCreateNewProduct;
+		$command->newProductRefMode = auvorechnungsimport_new_product_ref_mode_setting();
 		$command->newProductBuyAccountMode = $buyAccountMode;
 		$command->isCreditNote = $isCreditNote;
 		$command->sourceInvoiceId = $sourceId;

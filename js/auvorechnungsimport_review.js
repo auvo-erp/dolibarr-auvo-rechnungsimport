@@ -866,6 +866,70 @@
 		var value = window.jQuery ? jQuery(product).val() : product.value;
 		if (productId) productId.value = String(parseInt(value, 10) || 0);
 		if (touched) touched.value = "1";
+		if ((parseInt(value, 10) || 0) > 0) syncSameArticleLines(product);
+	});
+	// Lines of one invoice that are one article by the setting (same supplier article number, in mode scheme_split also the same description): choosing a product for the first one
+	// fills the other ones that still have none. Convenience only; the server books a second line asking for the same
+	// new reference on the article created for the first one (SupplierInvoiceService, auvorechnungsimport_new_product_ref_key()).
+	function articleKey(row) {
+		// Same rule as auvorechnungsimport_new_product_group_key() (setting AUVORECHNUNGSIMPORT_NEW_PRODUCT_REF_MODE).
+		var input = row.querySelector("input[name^=line_ref_supplier_]");
+		var key = input ? input.value.trim().toLowerCase() : "";
+		if (key && feedback.dataset.refMode === "scheme_split") {
+			var label = row.querySelector("input[name^=line_label_]");
+			key += "\n" + (label ? label.value.replace(/\s+/g, " ").trim().toLowerCase() : "");
+		}
+		return key;
+	}
+	// Same rule as the server (SupplierInvoiceService): a typed reference decides, else the supplier article number.
+	function newArticleKey(row) {
+		var typed = row.querySelector('[name^="new_product_ref_"]');
+		var typedKey = typed ? typed.value.trim().toLowerCase() : "";
+		var groupKey = articleKey(row);
+		return typedKey ? "n:" + typedKey : (groupKey ? "s:" + groupKey : "");
+	}
+	function otherLinesOfArticle(select) {
+		var row = select.closest("tr");
+		var key = row ? articleKey(row) : "";
+		// Variants share one model number between different articles: never fill those lines for each other.
+		if (!key || row.querySelector("input[name^=create_variant_]")) return [];
+		return Array.prototype.filter.call(lineTable.querySelectorAll("tr.auvorechnungsimport-line"), function (other) {
+			return other !== row && articleKey(other) === key && !other.querySelector("input[name^=create_variant_]");
+		});
+	}
+	function lineHasProduct(select) {
+		return (parseInt(window.jQuery ? jQuery(select).val() : select.value, 10) || 0) > 0;
+	}
+	function syncSameArticleLines(select) {
+		if (!window.jQuery) return;
+		var text = jQuery(select).find("option:selected").text();
+		otherLinesOfArticle(select).forEach(function (other) {
+			var otherSelect = other.querySelector('select[id^="lineprod_"]');
+			var otherTouched = other.querySelector('input[name^="line_product_touched_"]');
+			var create = other.querySelector("input.auvorechnungsimport-create-product");
+			var otherMode = other.querySelector("select.auvorechnungsimport-mode");
+			if (otherMode && otherMode.value !== "book") return;
+			if (!otherSelect || lineHasProduct(otherSelect) || (otherTouched && otherTouched.value === "1")) return;
+			if (create && create.checked) { create.checked = false; create.dispatchEvent(new Event("change", { bubbles: true })); }
+			jQuery(otherSelect).append(new Option(text, jQuery(select).val(), true, true)).trigger("change");
+			// jQuery's trigger does not reach native listeners (Select2 before 4.1): set the hidden fields directly as well.
+			var otherId = other.querySelector(".auvorechnungsimport-product-id");
+			if (otherId) otherId.value = String(parseInt(jQuery(select).val(), 10) || 0);
+		});
+	}
+	lineTable.addEventListener("change", function (event) {
+		var box = event.target;
+		if (!box.classList || !box.classList.contains("auvorechnungsimport-create-product") || !box.checked) return;
+		var row = box.closest("tr");
+		var select = row && row.querySelector('select[id^="lineprod_"]');
+		if (!select) return;
+		otherLinesOfArticle(select).forEach(function (other) {
+			var otherBox = other.querySelector("input.auvorechnungsimport-create-product");
+			var otherSelect = other.querySelector('select[id^="lineprod_"]');
+			if (!otherBox || otherBox.checked || !otherSelect || lineHasProduct(otherSelect)) return;
+			otherBox.checked = true;
+			otherBox.dispatchEvent(new Event("change", { bubbles: true }));
+		});
 	});
 	var decimal = feedback.dataset.decimal || ",";
 	var thousands = feedback.dataset.thousands || ".";
@@ -1727,6 +1791,7 @@
 			var updatePrice = form.querySelector('input[name="update_buyprice"]');
 			if (updatePrice && updatePrice.checked) effects.push(data.confirmPriceUpdate);
 			// Articles that will be created with the invoice (a line to book, no article chosen, "create new article" ticked).
+			var announcedArticles = {};
 			lineTable.querySelectorAll("tr.auvorechnungsimport-line").forEach(function (row) {
 				var lineMode = row.querySelector("select.auvorechnungsimport-mode");
 				var createProduct = row.querySelector("input.auvorechnungsimport-create-product");
@@ -1734,6 +1799,10 @@
 				var chosen = document.getElementById("lineprod_" + lineMode.name.replace("line_mode_", ""));
 				var chosenId = chosen ? parseInt(window.jQuery ? jQuery(chosen).val() : chosen.value, 10) : 0;
 				if (chosenId > 0) return;
+				// Lines that are one article create it once.
+				var articleId = newArticleKey(row);
+				if (articleId && announcedArticles[articleId]) return;
+				if (articleId) announcedArticles[articleId] = true;
 				var newRef = row.querySelector('[name^="new_product_ref_"]');
 				var newLabel = row.querySelector('[name^="new_product_label_"]');
 				var newType = row.querySelector('[name^="new_product_type_"]');

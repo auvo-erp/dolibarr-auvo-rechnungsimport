@@ -57,6 +57,15 @@ check(auvorechnungsimport_buy_account_value('hide', '606400') === '', 'hide stor
 check(strlen(auvorechnungsimport_buy_account_value('show', str_repeat('1', 50))) === 32, 'the value is cut to the database length');
 
 // Reference: only an entry when required (setting, or numbering cannot assign one).
+// Two lines of one invoice asking for the same new reference are one article: compared without case and blanks.
+check(auvorechnungsimport_new_product_ref_key(' ROBOT_1416_RECURRING ') === auvorechnungsimport_new_product_ref_key('robot_1416_recurring'), 'the same reference in another case and with blanks is the same key');
+check(auvorechnungsimport_new_product_ref_key('ÄB-1') === auvorechnungsimport_new_product_ref_key('äb-1'), 'umlauts are compared without case');
+check(auvorechnungsimport_new_product_ref_key('A-1') !== auvorechnungsimport_new_product_ref_key('A-2') && auvorechnungsimport_new_product_ref_key('  ') === '', 'different references differ, a blank one has no key');
+check(auvorechnungsimport_new_product_ref_mode('SCHEME_ONE ') === 'scheme_one' && auvorechnungsimport_new_product_ref_mode('x') === 'supplier', 'the reference mode is normalised');
+check(auvorechnungsimport_new_product_group_key('supplier', 'A-1', 'x') === auvorechnungsimport_new_product_group_key('supplier', ' a-1 ', 'y'), 'supplier mode: same number is one article whatever the description');
+check(auvorechnungsimport_new_product_group_key('scheme_split', 'A-1', 'SSD  Server A') === auvorechnungsimport_new_product_group_key('scheme_split', 'a-1', 'ssd server a'), 'split mode: same number and description is one article');
+check(auvorechnungsimport_new_product_group_key('scheme_split', 'A-1', 'SSD Server A') !== auvorechnungsimport_new_product_group_key('scheme_split', 'A-1', 'SSD Server B'), 'split mode: another description is another article');
+check(auvorechnungsimport_new_product_group_key('scheme_one', '', 'x') === '', 'a line without supplier number is not grouped');
 check(auvorechnungsimport_new_product_ref_missing(true, true, ''), 'a required reference must be filled');
 check(auvorechnungsimport_new_product_ref_missing(true, true, '  '), 'blanks only count as empty');
 check(!auvorechnungsimport_new_product_ref_missing(true, true, 'ART-1'), 'a filled reference is not missing');
@@ -75,4 +84,11 @@ check(auvorechnungsimport_new_product_default_type('auto', false) === 0 && auvor
 check(auvorechnungsimport_new_product_default_type('product', true) === 0, 'product: always a product, even for time units');
 check(auvorechnungsimport_new_product_default_type('service', false) === 1, 'service: always a service');
 
+check(auvorechnungsimport_should_write_buyprice(false, true, false, false, 10.0, 1.0), 'the line that creates the article writes its price');
+check(!auvorechnungsimport_should_write_buyprice(true, true, false, false, 10.0, 0.0), 'quantity 0: no price');
+check(!auvorechnungsimport_should_write_buyprice(true, true, false, false, 0.0, 3.0), 'price 0: no price');
+check(!auvorechnungsimport_should_write_buyprice(false, false, true, true, 12.0, 5.0), 'a later line on the same new article does not overwrite the first price');
+check(auvorechnungsimport_should_write_buyprice(false, false, true, false, 12.0, 5.0), 'a first line with quantity 0 does not block the later line (price written even if the update setting is off)');
+check(!auvorechnungsimport_should_write_buyprice(false, false, false, false, 12.0, 5.0), 'an existing article is left alone when the setting is off');
+check(auvorechnungsimport_should_write_buyprice(true, false, false, true, 12.0, 5.0), 'an existing article is updated when the setting is on');
 echo "OK: $checks new product checks passed.\n";
