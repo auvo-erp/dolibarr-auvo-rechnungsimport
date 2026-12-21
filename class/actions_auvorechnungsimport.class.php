@@ -172,9 +172,8 @@ class ActionsAuvoRechnungsimport extends CommonHookActions
 			if ($earlierImport) {
 				$this->appendEmailCollectorLog($object, $langs->trans('AuvoRechnungsimportEmailSameMessage', $earlierImport));
 				dol_syslog('AuVo Rechnungsimport Email Collector: the Message-ID is already on import '.$earlierImport.', not assigned to an employee', LOG_INFO);
-			} else {
-				$receiptOwnerId = auvorechnungsimport_mail_receipt_owner((string) $parameters['header'], $lookup, auvorechnungsimport_expense_mail_by_sender());
 			}
+			$receiptOwnerId = $earlierImport ? 0 : auvorechnungsimport_mail_receipt_owner((string) $parameters['header'], $lookup, auvorechnungsimport_expense_mail_by_sender());
 		}
 		$receiptFiles = 0;
 		$writtenFiles = array();

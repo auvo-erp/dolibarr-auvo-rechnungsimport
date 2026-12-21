@@ -243,13 +243,14 @@ print load_fiche_titre($title, '', 'fa-file-invoice');
 // Receipts by email: the employee can switch them off (#49).
 if ($expenseMode) {
 	$mailOptedOut = auvorechnungsimport_user_mail_opt_out($db, (int) $user->id, (int) $conf->entity);
+	$mailChecked = $mailOptedOut ? ' checked' : '';
 	print '<form method="POST" action="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'?mode=expense" class="'.($mailOptedOut ? 'warning' : 'info').' marginbottomonly">';
 	print '<input type="hidden" name="token" value="'.newToken().'">';
 	print '<input type="hidden" name="action" value="savemailpref">';
 	print '<strong>'.$langs->trans('AuvoRechnungsimportMailPrefTitle').'</strong><br>';
 	print '<span class="opacitymedium small">'.$langs->trans('AuvoRechnungsimportMailPrefHelp').'</span><br>';
-	print '<label><input type="checkbox" name="mail_off" value="1" id="auvo_mail_off"'.($mailOptedOut ? ' checked' : '').'> '.$langs->trans('AuvoRechnungsimportMailPrefOff').'</label><br>';
-	print '<label><input type="checkbox" name="mail_off_ack" value="1" id="auvo_mail_off_ack"'.($mailOptedOut ? ' checked' : '').'> '.$langs->trans('AuvoRechnungsimportMailPrefAck').'</label><br>';
+	print '<label><input type="checkbox" name="mail_off" value="1" id="auvo_mail_off"'.$mailChecked.'> '.$langs->trans('AuvoRechnungsimportMailPrefOff').'</label><br>';
+	print '<label><input type="checkbox" name="mail_off_ack" value="1" id="auvo_mail_off_ack"'.$mailChecked.'> '.$langs->trans('AuvoRechnungsimportMailPrefAck').'</label><br>';
 	print '<input type="submit" class="button smallpaddingimp" value="'.dol_escape_htmltag($langs->trans('Save')).'">';
 	print '</form>';
 }

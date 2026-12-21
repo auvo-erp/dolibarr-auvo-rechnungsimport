@@ -86,7 +86,15 @@ function auvorechnungsimport_mail_address_variants($address)
  */
 function auvorechnungsimport_public_mail_domains()
 {
-	return array('gmail.com', 'googlemail.com', 'outlook.com', 'hotmail.com', 'live.com', 'yahoo.com', 'icloud.com', 'gmx.de', 'gmx.net', 'web.de', 't-online.de', 'freenet.de', 'proton.me', 'protonmail.com');
+	static $domains = array('gmail.com', 'googlemail.com', 'outlook.com', 'hotmail.com', 'live.com', 'yahoo.com', 'icloud.com', 'gmx.de', 'gmx.net', 'web.de', 't-online.de', 'freenet.de', 'proton.me', 'protonmail.com');
+	return $domains;
+}
+
+/** Domain of a lower case address (the part after the last @), '' for none. */
+function auvorechnungsimport_mail_domain($address)
+{
+	$at = strrchr((string) $address, '@');
+	return $at === false ? '' : substr($at, 1);
 }
 
 /**
@@ -101,34 +109,32 @@ function auvorechnungsimport_public_mail_domains()
  */
 function auvorechnungsimport_mail_receipt_owner($headers, callable $lookup, $bySender = false)
 {
-	$steps = array(auvorechnungsimport_mail_header_addresses($headers, 'To'));
-	if ($bySender) $steps[] = auvorechnungsimport_mail_header_addresses($headers, 'From');
-	foreach ($steps as $stepNo => $addresses) {
-		$owners = array();
-		$domainOf = array(); // user id => domains of his addresses in this field
+	$steps = array('To' => auvorechnungsimport_mail_header_addresses($headers, 'To'));
+	if ($bySender) $steps['From'] = auvorechnungsimport_mail_header_addresses($headers, 'From');
+	foreach ($steps as $field => $addresses) {
+		$owners = array();     // user id => true
+		$ownAddress = array(); // address => true, for every address that belongs to an employee
 		foreach ($addresses as $address) {
 			foreach (auvorechnungsimport_mail_address_variants($address) as $variant) {
 				foreach ((array) $lookup($variant) as $userId) {
 					if ((int) $userId > 0) {
 						$owners[(int) $userId] = true;
-						$domainOf[(int) $userId][substr(strrchr($address, '@'), 1)] = true;
+						$ownAddress[$address] = true;
 					}
 				}
 			}
 		}
 		if (count($owners) !== 1) continue;
-		$owner = (int) array_key_first($owners);
-		if ($stepNo === 0) {
-			// To: another recipient from the company of the employee means the mail is probably not private (it goes to
-			// accounting, not to "my receipts"). Recipients of other domains do not matter.
+		if ($field === 'To') {
+			// Another recipient from the company of the employee means the mail is probably not private (it goes to
+			// accounting, not to "my receipts"). Recipients of other domains and of public mail providers do not matter.
+			$ownDomains = array_map('auvorechnungsimport_mail_domain', array_keys($ownAddress));
 			foreach ($addresses as $address) {
-				$domain = substr(strrchr($address, '@'), 1);
-				if (!in_array($domain, auvorechnungsimport_public_mail_domains(), true) && isset($domainOf[$owner][$domain]) && !array_filter(auvorechnungsimport_mail_address_variants($address), function ($v) use ($lookup, $owner) {
-					return in_array($owner, array_map('intval', (array) $lookup($v)), true);
-				})) return 0;
+				$domain = auvorechnungsimport_mail_domain($address);
+				if (!isset($ownAddress[$address]) && in_array($domain, $ownDomains, true) && !in_array($domain, auvorechnungsimport_public_mail_domains(), true)) return 0;
 			}
 		}
-		return $owner;
+		return (int) array_key_first($owners);
 	}
 	return 0;
 }
