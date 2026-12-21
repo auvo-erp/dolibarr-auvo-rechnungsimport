@@ -100,14 +100,14 @@ class ActionsAuvoRechnungsimport extends CommonHookActions
 				return 1;
 			}
 		}
-		// The same mail again (its Message-ID is already on an import: the same message in the mailbox of a second recipient): not
-		// imported twice. The collector handles it like any other mail. A failed lookup imports as before.
+		// The same mail again (its Message-ID is already on an import, for example the message in the mailbox of a second
+		// recipient): it was not meant for one person alone, so it is not assigned to "My receipts" but stays an invoice for
+		// accounting (an identical file is marked as duplicate by its hash below). A failed lookup counts as a new mail.
 		$traceId = auvorechnungsimport_trace_id_clean(auvorechnungsimport_mail_message_id((string) ($parameters['header'] ?? '')));
 		$earlierImport = auvorechnungsimport_find_import_by_trace_id($this->db, $traceId);
 		if ($earlierImport) {
 			$this->appendEmailCollectorLog($object, $langs->trans('AuvoRechnungsimportEmailSameMessage', $earlierImport));
-			dol_syslog('AuVo Rechnungsimport Email Collector: mail not imported again, the Message-ID is already on import '.$earlierImport, LOG_INFO);
-			return 1;
+			dol_syslog('AuVo Rechnungsimport Email Collector: the Message-ID is already on import '.$earlierImport.', not assigned to an employee', LOG_INFO);
 		}
 		$files = array();
 		$readErrors = array();
@@ -170,7 +170,7 @@ class ActionsAuvoRechnungsimport extends CommonHookActions
 
 		// A mail to or from an employee (To; the sender only with the setting; Cc never): their expense receipt in "My receipts" (#29).
 		$receiptOwnerId = 0;
-		if ($employeeMail) {
+		if ($employeeMail && !$earlierImport) {
 			$receiptOwnerId = auvorechnungsimport_mail_receipt_owner((string) $parameters['header'], $lookup, auvorechnungsimport_expense_mail_by_sender());
 		}
 		$receiptFiles = 0;

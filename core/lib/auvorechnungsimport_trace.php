@@ -55,7 +55,7 @@ function auvorechnungsimport_has_trace_id_column($db)
 
 /**
  * Id of an import that already carries this trace ID (Message-ID) in the current entity, 0 for none. The same mail can reach
- * the collector more than once (the same message in the mailboxes of two recipients); the import rows of a mail that failed are
+ * the collector more than once (the same message in the mailboxes of two recipients); the hook then does not assign it to an employee; the import rows of a mail that failed are
  * rolled back with the collector's transaction, so a hit means the mail was imported completely. The column has no index: one
  * scan per mail.
  *
