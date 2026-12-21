@@ -473,7 +473,7 @@ class AuvoRechnungsimportExpenseReportService
 			// The project of the header on each line (the trigger EXPENSE_REPORT_DET_CREATE does it for lines added in Dolibarr).
 			// A late receipt is flagged on the line; the details (settled report, receipt date) are in the private note.
 			$comment = $late ? trim($line['comment'].' '.$langs->transnoentitiesnoconv('AuvoRechnungsimportReportNoteFlag')) : $line['comment'];
-			$lineId = $report->addline(1, $line['gross'], $line['fee_type'], $line['vat_rate'], dol_stringtotime($date.' 12:00:00', 0), $comment, (int) ($report->array_options['options_auvori_project'] ?? 0), 0, 0, (int) $ecmId);
+			$lineId = $report->addline(1, $line['gross'], $line['fee_type'], (string) $line['vat_rate'], dol_stringtotime($date.' 12:00:00', 0), $comment, (int) ($report->array_options['options_auvori_project'] ?? 0), 0, 0, (int) $ecmId);
 			if ($lineId <= 0) $error = $report->error ?: 'ErrorRecordNotSaved';
 			else $lineIds[] = (int) $lineId;
 		}

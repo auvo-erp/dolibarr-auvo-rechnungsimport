@@ -88,7 +88,7 @@ class AuvoRechnungsimportExpenseForwardService
 		$docType = $stored['doc_type'];
 		$reason = self::refusal(
 			auvorechnungsimport_expense_enabled(),
-			$user->hasRight('auvorechnungsimport', 'imports', 'write'),
+			(bool) $user->hasRight('auvorechnungsimport', 'imports', 'write'),
 			$docType,
 			(int) $import->status,
 			(int) $import->fk_facture_fourn,
@@ -124,7 +124,7 @@ class AuvoRechnungsimportExpenseForwardService
 		$ownerId = $stored['owner'];
 		$reason = self::giveBackRefusal(
 			auvorechnungsimport_expense_enabled(),
-			$user->hasRight('auvorechnungsimport', 'imports', 'write'),
+			(bool) $user->hasRight('auvorechnungsimport', 'imports', 'write'),
 			$ownerId > 0 && $ownerId === (int) $user->id,
 			$stored['doc_type'],
 			(int) $import->status,
