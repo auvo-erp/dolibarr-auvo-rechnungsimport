@@ -607,16 +607,47 @@ class AuvoRechnungsimportExpenseReportService
 	 */
 	public static function releasable($db, $import, $reportId)
 	{
-		require_once DOL_DOCUMENT_ROOT.'/expensereport/class/expensereport.class.php';
-		if ((int) $reportId <= 0 || (int) $import->status !== ImportedInvoice::STATUS_IMPORTED) return false;
-		$resql = $db->query("SELECT fk_statut FROM ".MAIN_DB_PREFIX."expensereport WHERE rowid = ".((int) $reportId)." AND entity IN (".getEntity('expensereport').")");
-		$report = $resql ? $db->fetch_object($resql) : null;
-		if (!$report || !in_array((int) $report->fk_statut, array(ExpenseReport::STATUS_DRAFT, ExpenseReport::STATUS_REFUSED), true)) return false;
+		$result = self::releasableMany($db, array((int) $import->id => array('import' => $import, 'report' => (int) $reportId)));
+		return !empty($result[(int) $import->id]);
+	}
 
-		$reportLines = self::reportLineFiles($db, $reportId);
-		if ($reportLines === null) return false;
-		$takenLineIds = array_map('intval', (array) ($import->getExtractedData()['expense_report_lines'] ?? array()));
-		return self::receiptGone($takenLineIds, array_keys($reportLines));
+	/**
+	 * releasable() for many receipts of a list with two queries in all (the reports, their lines) instead of two for each.
+	 *
+	 * @param DoliDB $db
+	 * @param array<int,array{import:object,report:int}> $receipts Import id => the loaded import and its expense report
+	 * @return array<int,bool> Import id => can be opened again
+	 */
+	public static function releasableMany($db, array $receipts)
+	{
+		require_once DOL_DOCUMENT_ROOT.'/expensereport/class/expensereport.class.php';
+		$result = array();
+		$eligible = array(); // imported receipts with a report: import id => receipt
+		$reportIds = array();
+		foreach ($receipts as $importId => $receipt) {
+			$result[$importId] = false;
+			if ((int) $receipt['report'] > 0 && (int) $receipt['import']->status === ImportedInvoice::STATUS_IMPORTED) {
+				$eligible[$importId] = $receipt;
+				$reportIds[(int) $receipt['report']] = (int) $receipt['report'];
+			}
+		}
+		if (!$reportIds) return $result;
+		$in = implode(',', $reportIds);
+		$open = array();
+		$resql = $db->query("SELECT rowid FROM ".MAIN_DB_PREFIX."expensereport WHERE rowid IN (".$in.") AND entity IN (".getEntity('expensereport').")"
+			." AND fk_statut IN (".(int) ExpenseReport::STATUS_DRAFT.", ".(int) ExpenseReport::STATUS_REFUSED.")");
+		while ($resql && ($obj = $db->fetch_object($resql))) $open[(int) $obj->rowid] = array();
+		if (!$open) return $result;
+		$resql = $db->query("SELECT rowid, fk_expensereport FROM ".MAIN_DB_PREFIX."expensereport_det WHERE fk_expensereport IN (".implode(',', array_keys($open)).")");
+		if (!$resql) return $result;
+		while ($obj = $db->fetch_object($resql)) $open[(int) $obj->fk_expensereport][] = (int) $obj->rowid;
+		foreach ($eligible as $importId => $receipt) {
+			$reportId = (int) $receipt['report'];
+			if (!isset($open[$reportId])) continue;
+			$takenLineIds = array_map('intval', (array) ($receipt['import']->getExtractedData()['expense_report_lines'] ?? array()));
+			$result[$importId] = (bool) self::receiptGone($takenLineIds, $open[$reportId]);
+		}
+		return $result;
 	}
 
 	/**

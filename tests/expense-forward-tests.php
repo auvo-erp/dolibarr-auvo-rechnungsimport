@@ -41,7 +41,7 @@ class StubDb
 	}
 	public function fetch_object($resql)
 	{
-		return (object) array('doc_type' => $this->docType, 'fk_user_expense' => $this->owner);
+		return (object) array('doc_type' => $this->docType, 'fk_user_expense' => $this->owner, 'entity' => 1);
 	}
 	public function DDLDescTable($table, $field)
 	{
