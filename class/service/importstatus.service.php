@@ -62,7 +62,7 @@ class AuvoRechnungsimportImportStatusRules
 	}
 
 	/**
-	 * Whether the review can be saved or an invoice created: not while it is queued or being analysed, and not once it
+	 * Whether the review can be saved or an invoice created: not while it is queued, being analysed, spam, duplicate or rejected, and not once it
 	 * is linked to a supplier invoice (a replayed POST must not create a second invoice).
 	 *
 	 * @param int $status          Status of the import
@@ -72,7 +72,7 @@ class AuvoRechnungsimportImportStatusRules
 	public static function canSaveReview($status, $supplierInvoice)
 	{
 		$status = (int) $status;
-		if ($status === self::QUEUED || $status === self::PROCESSING) {
+		if ($status === self::QUEUED || $status === self::PROCESSING || self::isSpamDuplicateOrRejected($status)) {
 			return false;
 		}
 		return !($status === self::IMPORTED && (int) $supplierInvoice > 0);

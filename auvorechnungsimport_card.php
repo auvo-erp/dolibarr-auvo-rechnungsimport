@@ -1020,6 +1020,8 @@ if ($canEdit) $morehtmlright .= auvorechnungsimport_post_action_button($_SERVER[
 if ($user->hasRight('auvorechnungsimport', 'imports', 'write') && !$isReceipt) {
 	if (AuvoRechnungsimportImportStatusRules::allows('confirmspam', (int) $object->status)) {
 		$morehtmlright .= auvorechnungsimport_post_action_button($_SERVER['PHP_SELF'].'?id='.(int) $object->id, 'confirmspam', $langs->trans('AuvoRechnungsimportConfirmSpam'), 'butAction', array(), $langs->trans('AuvoRechnungsimportConfirmSpamPrompt'));
+	}
+	if (AuvoRechnungsimportImportStatusRules::allows('releasespam', (int) $object->status)) {
 		$morehtmlright .= auvorechnungsimport_post_action_button($_SERVER['PHP_SELF'].'?id='.(int) $object->id, 'releasespam', $langs->trans('AuvoRechnungsimportSpamRelease'), 'butAction', array(), $langs->trans('AuvoRechnungsimportSpamReleaseConfirm'));
 	} elseif (AuvoRechnungsimportImportStatusRules::allows('reprocess', (int) $object->status)) {
 		$morehtmlright .= auvorechnungsimport_post_action_button($_SERVER['PHP_SELF'].'?id='.(int) $object->id, 'reprocess', $langs->trans('AuvoRechnungsimportReprocessBtn'), 'butAction');

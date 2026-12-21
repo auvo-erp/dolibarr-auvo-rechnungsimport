@@ -42,6 +42,7 @@ check(!$R::allows('unknown', 1), 'an unknown action is never possible');
 check(!$R::canSaveReview(4, 0) && !$R::canSaveReview(0, 0), 'no saving while queued or processing');
 check(!$R::canSaveReview(2, 17), 'no saving once linked to a supplier invoice');
 check($R::canSaveReview(2, 0), 'an imported import without an invoice can be saved (as before)');
+check(!$R::canSaveReview(5, 0) && !$R::canSaveReview(6, 0) && !$R::canSaveReview(7, 0) && !$R::canSaveReview(8, 0), 'no saving for spam, duplicate or rejected imports');
 check($R::canSaveReview(1, 0) && $R::canSaveReview(3, 0) && $R::canSaveReview(9, 0), 'saving while it can be reviewed');
 
 check($R::hasStatusPanel(2, true) && !$R::hasStatusPanel(2, false), 'imported shows the panel only with its result');

@@ -11,7 +11,6 @@ require_once dirname(__DIR__, 2).'/core/lib/auvorechnungsimport_text.php';
 require_once dirname(__DIR__, 2).'/core/lib/auvorechnungsimport_amounts.php';
 require_once __DIR__.'/importstatus.service.php';
 require_once __DIR__.'/leftoutlines.service.php';
-require_once __DIR__.'/expenseforward.service.php';
 
 /**
  * What an employee fills in on their expense receipt (#29): date, hospitality with purpose and participants, and
