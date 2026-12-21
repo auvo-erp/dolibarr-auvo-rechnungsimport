@@ -84,4 +84,11 @@ check(auvorechnungsimport_new_product_default_type('auto', false) === 0 && auvor
 check(auvorechnungsimport_new_product_default_type('product', true) === 0, 'product: always a product, even for time units');
 check(auvorechnungsimport_new_product_default_type('service', false) === 1, 'service: always a service');
 
+check(auvorechnungsimport_should_write_buyprice(false, true, false, false, 10.0, 1.0), 'the line that creates the article writes its price');
+check(!auvorechnungsimport_should_write_buyprice(true, true, false, false, 10.0, 0.0), 'quantity 0: no price');
+check(!auvorechnungsimport_should_write_buyprice(true, true, false, false, 0.0, 3.0), 'price 0: no price');
+check(!auvorechnungsimport_should_write_buyprice(false, false, true, true, 12.0, 5.0), 'a later line on the same new article does not overwrite the first price');
+check(auvorechnungsimport_should_write_buyprice(false, false, true, false, 12.0, 5.0), 'a first line with quantity 0 does not block the later line (price written even if the update setting is off)');
+check(!auvorechnungsimport_should_write_buyprice(false, false, false, false, 12.0, 5.0), 'an existing article is left alone when the setting is off');
+check(auvorechnungsimport_should_write_buyprice(true, false, false, true, 12.0, 5.0), 'an existing article is updated when the setting is on');
 echo "OK: $checks new product checks passed.\n";

@@ -127,8 +127,13 @@ $refMode = auvorechnungsimport_new_product_ref_mode_setting();
 			if (empty($reviewView->structured['active']) && empty($isReceipt)) print '<option value="delete">🗑️ '.$langs->trans('AuvoRechnungsimportDeleteLine').'</option>';
 			print '</select></span>';
 			if (in_array($line['mode_source'] ?? '', array('learned', 'keyword', 'info'), true)) {
-				$modeSourceLabels = array('learned' => 'AuvoRechnungsimportMatchLearned', 'keyword' => 'AuvoRechnungsimportModeKeyword', 'info' => 'AuvoRechnungsimportModeInfoLine');
-				print '<br><span class="badge status4 small">'.$langs->trans($modeSourceLabels[$line['mode_source']]).'</span>';
+				if ($line['mode_source'] === 'info') {
+					// Quantity 0, total 0.00: left out by default; the hint is an info icon with a tooltip, no text in the narrow column.
+					print ' '.$form->textwithpicto('', $langs->trans('AuvoRechnungsimportModeInfoLine'), 1, 'info');
+				} else {
+					$modeSourceLabels = array('learned' => 'AuvoRechnungsimportMatchLearned', 'keyword' => 'AuvoRechnungsimportModeKeyword');
+					print '<br><span class="badge status4 small auvorechnungsimport-mode-source">'.$langs->trans($modeSourceLabels[$line['mode_source']]).'</span>';
+				}
 			}
 			print '</td>';
 			print '<td class="nowraponall"><input type="text" name="line_ref_supplier_'.$i.'" value="'.dol_escape_htmltag($line['ref_supplier'] ?? '').'" title="'.dol_escape_htmltag($langs->trans('RefSupplier')).'"'.AuvoRechnungsimportFieldLimits::maxlengthAttribute($reviewView->fieldLimits, 'line_ref_supplier').$disabledAttr.$lineLock('line_ref').'>';
@@ -136,7 +141,11 @@ $refMode = auvorechnungsimport_new_product_ref_mode_setting();
 				print '<br><span class="opacitymedium small">EAN '.dol_escape_htmltag($line['gtin']).'</span>';
 			}
 			print '</td>';
-			$reasonField = $leftOutReasonMode === 'off' ? '' : '<span class="auvorechnungsimport-line-reason-wrap"'.($mode === 'skip' ? '' : ' style="display:none"').'><input type="text" name="line_reason_'.$i.'" class="auvorechnungsimport-line-reason small" maxlength="200" value="'.dol_escape_htmltag($line['left_out_reason'] ?? '').'" placeholder="'.dol_escape_htmltag($langs->trans('AuvoRechnungsimportLeftOutReasonPlaceholder').($leftOutReasonMode === 'required' ? ' *' : '')).'"'.$disabledAttr.'></span>';
+			// A line left out by default as an information line (quantity 0) gets its reason filled in once, so it is named in the
+			// private note of the invoice; once the review was saved, the stored value (even an emptied one) is shown as it is.
+			$reasonValue = $line['left_out_reason'] ?? null;
+			if ($reasonValue === null && $mode === 'skip' && ($line['mode_source'] ?? '') === 'info') $reasonValue = $langs->transnoentitiesnoconv('AuvoRechnungsimportInfoLineReason');
+			$reasonField = $leftOutReasonMode === 'off' ? '' : '<span class="auvorechnungsimport-line-reason-wrap"'.($mode === 'skip' ? '' : ' style="display:none"').'><input type="text" name="line_reason_'.$i.'" class="auvorechnungsimport-line-reason small" maxlength="200" value="'.dol_escape_htmltag((string) $reasonValue).'" placeholder="'.dol_escape_htmltag($langs->trans('AuvoRechnungsimportLeftOutReasonPlaceholder').($leftOutReasonMode === 'required' ? ' *' : '')).'"'.$disabledAttr.'></span>';
 			// Expense receipt (#29): the expense type of the line for the expense report, under label and reason.
 			if (!empty($isReceipt) && !empty($receiptFeeTypes['types'])) {
 				$feeType = (int) ($line['fk_c_type_fees'] ?? 0);

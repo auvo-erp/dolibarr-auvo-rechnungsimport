@@ -70,8 +70,10 @@ function auvorechnungsimport_structured_locked_values(array $fields)
 }
 
 /**
- * An information-only line: quantity and price both present and 0. Some senders put
- * delivery-note or order references into such a line instead of a note.
+ * An information-only line: quantity 0 (BT-129 is present, nothing was billed) and a price (BT-146, any value).
+ * The line total is 0. Some senders put delivery-note or order references into such a line instead of a note;
+ * usage-based items (traffic, calls) appear with quantity 0 and their unit price. The review leaves such a line
+ * out by default; it can still be booked.
  *
  * @param array<string,mixed> $line
  * @return bool
@@ -79,7 +81,7 @@ function auvorechnungsimport_structured_locked_values(array $fields)
 function auvorechnungsimport_is_info_line(array $line)
 {
 	return isset($line['qty'], $line['price']) && $line['qty'] !== '' && $line['price'] !== ''
-		&& (float) $line['qty'] == 0 && (float) $line['price'] == 0;
+		&& (float) $line['qty'] == 0;
 }
 
 /**
@@ -103,9 +105,9 @@ function auvorechnungsimport_structured_missing(array $locked)
 	if (empty($lines)) $missing[] = array('key' => 'lines', 'bt' => 'BG-25');
 	foreach ($lines as $i => $line) {
 		if (($line['label'] ?? '') === '') $missing[] = array('key' => 'line_label', 'bt' => 'BT-153', 'line' => $i);
-		// Quantity 0 at price 0 is an information line (e.g. "Lieferschein ... vom ..."):
-		// BT-129 is present, the line is skipped, not booked.
-		if (($line['qty'] ?? null) === null || ((float) $line['qty'] == 0 && !auvorechnungsimport_is_info_line($line))) $missing[] = array('key' => 'line_qty', 'bt' => 'BT-129', 'line' => $i);
+		// Quantity 0 is a value, not a missing one (usage-based item, "Lieferschein ... vom ..."): the review leaves
+		// the line out by default, see auvorechnungsimport_is_info_line().
+		if (($line['qty'] ?? null) === null) $missing[] = array('key' => 'line_qty', 'bt' => 'BT-129', 'line' => $i);
 		if (($line['price'] ?? null) === null) $missing[] = array('key' => 'line_price', 'bt' => 'BT-146', 'line' => $i);
 		if (($line['vat_rate'] ?? null) === null) $missing[] = array('key' => 'line_vat', 'bt' => 'BT-152', 'line' => $i);
 	}

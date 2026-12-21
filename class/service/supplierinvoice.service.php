@@ -181,6 +181,7 @@ class AuvoRechnungsimportSupplierInvoiceService
 		}
 		$updateBuyprice = $command->updateBuyprice && $canUpdateBuyprice && $updateBuypriceMode !== 'deny' && !$isCreditNote;
 		$productTypes = array();
+		$buypriceWritten = array(); // article id => a line of this invoice already wrote its purchase price
 		$productIdsByNewRef = array(); // new reference key => id of the article created for it by an earlier line
 		foreach ($invoiceLines as $i => $line) {
 			$submittedLine = $request->lines[$i] ?? array();
@@ -289,12 +290,16 @@ class AuvoRechnungsimportSupplierInvoiceService
 				$result = -1;
 				break;
 			}
-			// One price row per product and supplier: a line booked on the article an earlier line of this invoice created
-			// (maybe at another price) must not overwrite the first line's price.
-			if (($updateBuyprice || $newProductCreated) && $fkProduct > 0 && !$reusesNewProduct && $line['price'] > 0 && auvorechnungsimport_update_buyprice($db, $user, $supplierId, $fkProduct, $line) < 0) {
-				$invoice->errors[] = $langs->trans('AuvoRechnungsimportErrBuyprice', $line['label']);
-				$result = -1;
-				break;
+			// One price row per product and supplier. A line without a quantity or a price carries no purchase price. A line booked on
+			// the article an earlier line of this invoice created only writes its price when that earlier line wrote none
+			// (see auvorechnungsimport_should_write_buyprice()).
+			if ($fkProduct > 0 && auvorechnungsimport_should_write_buyprice((bool) $updateBuyprice, $newProductCreated, $reusesNewProduct, isset($buypriceWritten[$fkProduct]), (float) $line['price'], (float) $line['qty'])) {
+				if (auvorechnungsimport_update_buyprice($db, $user, $supplierId, $fkProduct, $line) < 0) {
+					$invoice->errors[] = $langs->trans('AuvoRechnungsimportErrBuyprice', $line['label']);
+					$result = -1;
+					break;
+				}
+				$buypriceWritten[$fkProduct] = true;
 			}
 		}
 

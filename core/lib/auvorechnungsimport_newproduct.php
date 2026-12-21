@@ -175,3 +175,28 @@ function auvorechnungsimport_new_product_default_type($mode, $timeUnit)
 			return $timeUnit ? 1 : 0;
 	}
 }
+
+
+/**
+ * Whether a line writes the supplier purchase price of its article. A price needs a price and a quantity (a line with quantity 0
+ * is billed by use and carries no price). Of several lines booked on one article that this invoice created, the first one with a
+ * usable price writes it and later ones leave it alone; a first line without a usable price does not block them.
+ *
+ * @param bool  $updateSetting     The purchase price is updated for existing articles (setting)
+ * @param bool  $createdHere       This line created the article
+ * @param bool  $reusesCreated     This line books on an article an earlier line of the invoice created
+ * @param bool  $priceAlreadyWritten An earlier line of this invoice already wrote the price of the article
+ * @param float $price             Unit price of the line
+ * @param float $qty               Quantity of the line
+ * @return bool
+ */
+function auvorechnungsimport_should_write_buyprice($updateSetting, $createdHere, $reusesCreated, $priceAlreadyWritten, $price, $qty)
+{
+	if (!($price > 0) || (float) $qty == 0.0) {
+		return false;
+	}
+	if ($reusesCreated && $priceAlreadyWritten) {
+		return false;
+	}
+	return $updateSetting || $createdHere || $reusesCreated;
+}
