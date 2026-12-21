@@ -163,6 +163,8 @@ check(auvorechnungsimport_mail_opted_out("To: thomas@club.de\r\nFrom: x@y.de", $
 check(auvorechnungsimport_mail_opted_out("To: info@club.de\r\nFrom: volker@club.de", $lookup, $optOut) === false, 'mail: sent by an employee who opted out, to nobody of them, is imported (the sender is not the addressee)');
 check(auvorechnungsimport_mail_opted_out("To: twice@club.de", $lookup, $optOut) === false, 'mail: two employees in To, no owner, nothing skipped');
 check(auvorechnungsimport_mail_receipt_owner("To: volker@club.de, info@club.de", $lookup) === 0, 'owner: a colleague of the same domain in To means no owner (goes to accounting)');
+check(auvorechnungsimport_mail_header_addresses("To: Alex <alex@firma.de> (office@firma.de)", 'To') === array('alex@firma.de'), 'header: an address in a comment is no recipient');
+check(auvorechnungsimport_mail_opted_out("To: Alex <volker@club.de> (info@club.de)", $lookup, $optOut) === true, 'mail: a comment with a colleague address does not undo the opt-out');
 check(auvorechnungsimport_mail_receipt_owner("To: nina@gmail.com, friend@gmail.com", function ($a) { return $a === 'nina@gmail.com' ? array(21) : array(); }) === 21, 'owner: another recipient at a public mail provider is no colleague');
 check(auvorechnungsimport_mail_receipt_owner("To: volker@club.de, rechnung@lieferant.de", $lookup) === 11, 'owner: a recipient of another domain does not matter');
 check(auvorechnungsimport_mail_receipt_owner("To: volker@club.de, volker+x@club.de", $lookup) === 11, 'owner: the employee twice is still alone');
@@ -222,6 +224,7 @@ check(strpos($tdb->sql, 'entity IN (1)') !== false, 'same mail: only the current
 $tdb->fail = true;
 check(auvorechnungsimport_find_import_by_trace_id($tdb, '<same@x.de>') === null, 'same mail: a failed lookup is null, the mail is imported as before');
 $tdb->fail = false;
+check(auvorechnungsimport_find_import_by_trace_id($tdb, '<'.str_repeat('a', 253)) === 0 && strpos($tdb->sql, "'<".str_repeat('a', 253)."'") !== false, 'same mail: the value cut at the column length is searched as it is stored');
 // The schema check caches the columns of a table per request: forget them to test a table without the column.
 $cache = new ReflectionProperty('AuvoRechnungsimportSchemaCheck', 'columns');
 $cache->setAccessible(true);

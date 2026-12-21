@@ -45,6 +45,10 @@ function auvorechnungsimport_mail_header_addresses($headers, $field)
 	foreach ($matches[1] as $value) {
 		// Quoted display names may hold commas or "@": drop them before looking for addresses.
 		$value = preg_replace('/"(?:[^"\\\\]|\\\\.)*"/', '', $value);
+		// Comments in parentheses are no recipients: "alex@firma.de (office@firma.de)".
+		do {
+			$value = preg_replace('/\\((?:[^()\\\\]|\\\\.)*\\)/', '', (string) $value, -1, $removed);
+		} while ($removed);
 		if (!preg_match_all('/[A-Z0-9._%+\'-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i', (string) $value, $found)) continue;
 		foreach ($found[0] as $address) $addresses[] = strtolower($address);
 	}

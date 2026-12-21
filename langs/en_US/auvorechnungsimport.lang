@@ -12,6 +12,7 @@ AuvoRechnungsimportMailPrefAckMissing=To switch it off, please confirm that you 
 AuvoRechnungsimportMailPrefSaved=The setting was saved.
 AuvoRechnungsimportMailPrefFailed=The setting could not be saved.
 AuvoRechnungsimportEmailSameMessage=This mail was already imported (import %s): it is not assigned to "My receipts" but stays an invoice for accounting.
+AuvoRechnungsimportMailPrefAdminNoGroup=As an administrator without the right "own receipts" from a group, mails are not taken over as your receipts; switching them off would have no effect.
 AuvoRechnungsimportEmailOptedOut=Mail not imported: the employee switched off receipts by email (%s file(s)).
 AuvoRechnungsimportMailPrefReadFailed=The "receipts by email" choice of an employee could not be read (database error). The mail stays for the next run.
 AuvoRechnungsimportUploadReceipts=Upload receipts (PDF, ZUGFeRD/Factur-X, XRechnung XML)

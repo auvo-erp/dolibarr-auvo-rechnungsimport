@@ -169,7 +169,8 @@ if ($action == 'upload' && $canUpload) {
 
 // Receipts by email on or off for the employee (#49). Switching them off needs the acknowledgement of the duty to upload.
 if ($action == 'savemailpref' && $expenseMode && $canOwnExpenses) {
-	if (!GETPOSTISSET('token') || GETPOST('token') !== newToken()) {
+	// currentToken(): with a token renewed on each call, newToken() would already be the next one.
+	if (!GETPOSTISSET('token') || GETPOST('token') !== currentToken()) {
 		accessforbidden('CSRF');
 	}
 	$mailOff = GETPOSTINT('mail_off') === 1;
@@ -240,19 +241,27 @@ llxHeader('', $title);
 
 print load_fiche_titre($title, '', 'fa-file-invoice');
 
-// Receipts by email: the employee can switch them off (#49).
+// Receipts by email: the employee can switch them off (#49). No form when the choice cannot be read (saving would blindly
+// overwrite it) or when the collector would never take this user's mails (an admin without the right from a group).
 if ($expenseMode) {
 	$mailOptedOut = auvorechnungsimport_user_mail_opt_out($db, (int) $user->id, (int) $conf->entity);
-	$mailChecked = $mailOptedOut ? ' checked' : '';
-	print '<form method="POST" action="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'?mode=expense" class="'.($mailOptedOut ? 'warning' : 'info').' marginbottomonly">';
-	print '<input type="hidden" name="token" value="'.newToken().'">';
-	print '<input type="hidden" name="action" value="savemailpref">';
-	print '<strong>'.$langs->trans('AuvoRechnungsimportMailPrefTitle').'</strong><br>';
-	print '<span class="opacitymedium small">'.$langs->trans('AuvoRechnungsimportMailPrefHelp').'</span><br>';
-	print '<label><input type="checkbox" name="mail_off" value="1" id="auvo_mail_off"'.$mailChecked.'> '.$langs->trans('AuvoRechnungsimportMailPrefOff').'</label><br>';
-	print '<label><input type="checkbox" name="mail_off_ack" value="1" id="auvo_mail_off_ack"'.$mailChecked.'> '.$langs->trans('AuvoRechnungsimportMailPrefAck').'</label><br>';
-	print '<input type="submit" class="button smallpaddingimp" value="'.dol_escape_htmltag($langs->trans('Save')).'">';
-	print '</form>';
+	$groupRight = !empty($user->admin) ? auvorechnungsimport_user_has_group_expense_right($db, (int) $user->id) : true;
+	if ($mailOptedOut === null || $groupRight === null) {
+		print '<div class="error marginbottomonly">'.$langs->trans('AuvoRechnungsimportMailPrefReadFailed').'</div>';
+	} elseif (!$groupRight) {
+		print '<div class="info marginbottomonly">'.$langs->trans('AuvoRechnungsimportMailPrefAdminNoGroup').'</div>';
+	} else {
+		$mailChecked = $mailOptedOut ? ' checked' : '';
+		print '<form method="POST" action="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'?mode=expense" class="'.($mailOptedOut ? 'warning' : 'info').' marginbottomonly">';
+		print '<input type="hidden" name="token" value="'.newToken().'">';
+		print '<input type="hidden" name="action" value="savemailpref">';
+		print '<strong>'.$langs->trans('AuvoRechnungsimportMailPrefTitle').'</strong><br>';
+		print '<span class="opacitymedium small">'.$langs->trans('AuvoRechnungsimportMailPrefHelp').'</span><br>';
+		print '<label><input type="checkbox" name="mail_off" value="1" id="auvo_mail_off"'.$mailChecked.'> '.$langs->trans('AuvoRechnungsimportMailPrefOff').'</label><br>';
+		print '<label><input type="checkbox" name="mail_off_ack" value="1" id="auvo_mail_off_ack"'.$mailChecked.'> '.$langs->trans('AuvoRechnungsimportMailPrefAck').'</label><br>';
+		print '<input type="submit" class="button smallpaddingimp" value="'.dol_escape_htmltag($langs->trans('Save')).'">';
+		print '</form>';
+	}
 }
 
 // Upload form on the upload view and the overview - not in the status lists

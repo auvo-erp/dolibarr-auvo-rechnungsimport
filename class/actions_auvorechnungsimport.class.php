@@ -86,13 +86,20 @@ class ActionsAuvoRechnungsimport extends CommonHookActions
 		// Also for a spam-flagged mail: an opted-out employee's mail does not land in the spam review either.
 		$employeeMail = auvorechnungsimport_expense_enabled() && !empty($parameters['header']) && auvorechnungsimport_has_doc_type_column($this->db);
 		// The user lookup per address is kept for this mail: the opt-out check and the owner lookup below ask the same addresses.
+		// A lookup the database could not answer is not "no employee": the mail then stays for the next run (privacy).
 		$usersByAddress = array();
-		$lookup = function ($address) use (&$usersByAddress) {
-			return $usersByAddress[$address] ??= auvorechnungsimport_expense_users_by_email($this->db, $address);
+		$lookupFailed = false;
+		$lookup = function ($address) use (&$usersByAddress, &$lookupFailed) {
+			if (!isset($usersByAddress[$address])) {
+				$found = auvorechnungsimport_expense_users_by_email($this->db, $address);
+				if ($found === null) $lookupFailed = true;
+				$usersByAddress[$address] = $found ?? array();
+			}
+			return $usersByAddress[$address];
 		};
 		if ($employeeMail) {
 			$optedOut = auvorechnungsimport_mail_opted_out((string) $parameters['header'], $lookup, fn ($userId) => auvorechnungsimport_user_mail_opt_out($this->db, $userId, (int) $conf->entity));
-			if ($optedOut === null) {
+			if ($optedOut === null || $lookupFailed) {
 				return $this->failEmailCollectorImport($langs->trans('AuvoRechnungsimportMailPrefReadFailed'));
 			}
 			if ($optedOut) {
@@ -174,6 +181,9 @@ class ActionsAuvoRechnungsimport extends CommonHookActions
 				dol_syslog('AuVo Rechnungsimport Email Collector: the Message-ID is already on import '.$earlierImport.', not assigned to an employee', LOG_INFO);
 			}
 			$receiptOwnerId = $earlierImport ? 0 : auvorechnungsimport_mail_receipt_owner((string) $parameters['header'], $lookup, auvorechnungsimport_expense_mail_by_sender());
+			if ($lookupFailed) {
+				return $this->failEmailCollectorImport($langs->trans('AuvoRechnungsimportMailPrefReadFailed'));
+			}
 		}
 		$receiptFiles = 0;
 		$writtenFiles = array();

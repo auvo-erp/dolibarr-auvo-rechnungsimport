@@ -12,6 +12,7 @@ AuvoRechnungsimportMailPrefAckMissing=Zum Abschalten bitte bestätigen, dass Sie
 AuvoRechnungsimportMailPrefSaved=Die Einstellung wurde gespeichert.
 AuvoRechnungsimportMailPrefFailed=Die Einstellung konnte nicht gespeichert werden.
 AuvoRechnungsimportEmailSameMessage=Diese Mail wurde schon einmal übernommen (Import %s): Sie wird nicht „Meine Belege“ zugeordnet, sondern bleibt eine Rechnung für die Buchhaltung.
+AuvoRechnungsimportMailPrefAdminNoGroup=Als Administrator ohne das Recht „Eigene Belege“ über eine Gruppe werden Mails nicht als Ihre Belege übernommen; ein Abschalten hätte keine Wirkung.
 AuvoRechnungsimportEmailOptedOut=Mail nicht übernommen: Der Mitarbeiter hat Belege per E-Mail abgeschaltet (%s Datei(en)).
 AuvoRechnungsimportMailPrefReadFailed=Die Einstellung „Belege per E-Mail“ eines Mitarbeiters konnte nicht gelesen werden (Datenbankfehler). Die Mail bleibt für den nächsten Lauf liegen.
 AuvoRechnungsimportUploadReceipts=Belege hochladen (PDF, ZUGFeRD/Factur-X, XRechnung-XML)
