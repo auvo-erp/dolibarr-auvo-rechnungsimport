@@ -83,8 +83,14 @@ class ActionsAuvoRechnungsimport extends CommonHookActions
 		// An employee who opted out gets no receipts by email: a mail addressed to them (To) is not imported, the collector then
 		// handles it like any other mail (for example moves it to its target folder). Only a count is logged, no names (#49).
 		// Decided before the attachments are read. If the choice cannot be read the mail stays for the next run.
-		if (!$spamFlagged && auvorechnungsimport_expense_enabled() && !empty($parameters['header']) && auvorechnungsimport_has_doc_type_column($this->db)) {
-			$optedOut = auvorechnungsimport_mail_opted_out((string) $parameters['header'], fn ($address) => auvorechnungsimport_expense_users_by_email($this->db, $address), fn ($userId) => auvorechnungsimport_user_mail_opt_out($this->db, $userId, (int) $conf->entity));
+		$employeeMail = !$spamFlagged && auvorechnungsimport_expense_enabled() && !empty($parameters['header']) && auvorechnungsimport_has_doc_type_column($this->db);
+		// The user lookup per address is kept for this mail: the opt-out check and the owner lookup below ask the same addresses.
+		$usersByAddress = array();
+		$lookup = function ($address) use (&$usersByAddress) {
+			return $usersByAddress[$address] ??= auvorechnungsimport_expense_users_by_email($this->db, $address);
+		};
+		if ($employeeMail) {
+			$optedOut = auvorechnungsimport_mail_opted_out((string) $parameters['header'], $lookup, fn ($userId) => auvorechnungsimport_user_mail_opt_out($this->db, $userId, (int) $conf->entity));
 			if ($optedOut === null) {
 				return $this->failEmailCollectorImport($langs->trans('AuvoRechnungsimportMailPrefReadFailed'));
 			}
@@ -155,8 +161,8 @@ class ActionsAuvoRechnungsimport extends CommonHookActions
 
 		// A mail to or from an employee (To; the sender only with the setting; Cc never): their expense receipt in "My receipts" (#29).
 		$receiptOwnerId = 0;
-		if (!$spamFlagged && auvorechnungsimport_expense_enabled() && !empty($parameters['header']) && auvorechnungsimport_has_doc_type_column($this->db)) {
-			$receiptOwnerId = auvorechnungsimport_mail_receipt_owner((string) $parameters['header'], fn ($address) => auvorechnungsimport_expense_users_by_email($this->db, $address), auvorechnungsimport_expense_mail_by_sender());
+		if ($employeeMail) {
+			$receiptOwnerId = auvorechnungsimport_mail_receipt_owner((string) $parameters['header'], $lookup, auvorechnungsimport_expense_mail_by_sender());
 		}
 		$receiptFiles = 0;
 		// Trace ID of every import of this mail: its Message-ID, to find the import from the mail server's message trace.

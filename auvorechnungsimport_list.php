@@ -175,7 +175,7 @@ if ($action == 'savemailpref' && $expenseMode && $canOwnExpenses) {
 	$mailOff = GETPOSTINT('mail_off') === 1;
 	if ($mailOff && GETPOSTINT('mail_off_ack') !== 1) {
 		setEventMessages($langs->trans('AuvoRechnungsimportMailPrefAckMissing'), null, 'errors');
-	} elseif (auvorechnungsimport_set_user_mail_opt_out($db, (int) $user->id, (int) $conf->entity, $mailOff)) {
+	} elseif (auvorechnungsimport_set_user_mail_opt_out($db, $conf, $user, $mailOff)) {
 		setEventMessages($langs->trans('AuvoRechnungsimportMailPrefSaved'), null, 'mesgs');
 	} else {
 		setEventMessages($langs->trans('AuvoRechnungsimportMailPrefFailed'), null, 'errors');

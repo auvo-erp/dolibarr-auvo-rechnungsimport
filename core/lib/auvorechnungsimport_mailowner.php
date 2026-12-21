@@ -111,7 +111,9 @@ if (!defined('AUVORECHNUNGSIMPORT_MAIL_OPT_OUT_PARAM')) define('AUVORECHNUNGSIMP
 
 /**
  * Whether an employee has opted out of receipts by email (#49). The stored value is the time of the acknowledgement of the duty
- * to upload receipts (UTC), so it can be shown later.
+ * to upload receipts (UTC), so it can be shown later; an empty value means "on". It reads the table directly (not
+ * $user->conf): the collector asks for the employee a mail belongs to, not for the logged in user, and a User object per mail
+ * would cost more than this one query.
  *
  * @param DoliDB $db
  * @param int    $userId Employee (Dolibarr user)
@@ -145,28 +147,17 @@ function auvorechnungsimport_mail_opted_out($headers, callable $lookup, callable
 }
 
 /**
- * Save an employee's choice (the own receipts page). The value is the time of the acknowledgement (UTC); switching it off removes the parameter.
+ * Save an employee's choice (the own receipts page) with Dolibarr's own helper for user parameters. The value is the time of
+ * the acknowledgement of the duty to upload (UTC); switching it off removes the parameter. An empty value always means "on".
  *
  * @param DoliDB $db
- * @param int    $userId Employee (Dolibarr user)
- * @param int    $entity Entity of the user parameter
+ * @param Conf   $conf
+ * @param User   $user   The employee (also the one who is logged in: the page only changes the own choice)
  * @param bool   $optOut True: no receipts by email
  * @return bool
  */
-function auvorechnungsimport_set_user_mail_opt_out($db, $userId, $entity, $optOut)
+function auvorechnungsimport_set_user_mail_opt_out($db, $conf, $user, $optOut)
 {
-	if ((int) $userId <= 0) return false;
-	$where = "fk_user = ".((int) $userId)." AND entity = ".((int) $entity)." AND param = '".$db->escape(AUVORECHNUNGSIMPORT_MAIL_OPT_OUT_PARAM)."'";
-	$db->begin();
-	$ok = (bool) $db->query("DELETE FROM ".MAIN_DB_PREFIX."user_param WHERE ".$where);
-	if ($ok && $optOut) {
-		$ok = (bool) $db->query("INSERT INTO ".MAIN_DB_PREFIX."user_param (fk_user, entity, param, value) VALUES ("
-			.((int) $userId).", ".((int) $entity).", '".$db->escape(AUVORECHNUNGSIMPORT_MAIL_OPT_OUT_PARAM)."', '".gmdate('Y-m-d H:i:s')."')");
-	}
-	if (!$ok) {
-		$db->rollback();
-		return false;
-	}
-	$db->commit();
-	return true;
+	if ((int) $user->id <= 0) return false;
+	return dol_set_user_param($db, $conf, $user, array(AUVORECHNUNGSIMPORT_MAIL_OPT_OUT_PARAM => $optOut ? gmdate('Y-m-d H:i:s') : '')) > 0;
 }

@@ -116,21 +116,36 @@ class OptOutDb
 		return array_shift($resql->rows);
 	}
 }
+// Dolibarr's dol_set_user_param(), reduced to what the module relies on: an empty value removes the parameter.
+$GLOBALS['optOutDb'] = null;
+$GLOBALS['optOutFail'] = false;
+function dol_set_user_param($db, $conf, &$user, $tab, $entity = -1)
+{
+	if ($GLOBALS['optOutFail']) return -1;
+	$key = (int) $user->id.':'.($entity == -1 ? (int) $conf->entity : (int) $entity);
+	foreach ($tab as $name => $value) {
+		if ($name !== AUVORECHNUNGSIMPORT_MAIL_OPT_OUT_PARAM) return -1;
+		if ($value) $db->params[$key] = $value;
+		else unset($db->params[$key]);
+	}
+	return 1;
+}
+$conf = (object) array('entity' => 1);
+$u11 = (object) array('id' => 11);
+$u0 = (object) array('id' => 0);
 $odb = new OptOutDb();
 check(auvorechnungsimport_user_mail_opt_out($odb, 11, 1) === false, 'opt-out: nothing stored means receipts by email are on');
-check(auvorechnungsimport_set_user_mail_opt_out($odb, 11, 1, true) === true, 'opt-out: switching it on is saved');
+check(auvorechnungsimport_set_user_mail_opt_out($odb, $conf, $u11, true) === true, 'opt-out: switching it on is saved');
 check(auvorechnungsimport_user_mail_opt_out($odb, 11, 1) === true, 'opt-out: the stored choice is read');
 check(auvorechnungsimport_user_mail_opt_out($odb, 14, 1) === false, 'opt-out: another employee is not affected');
 check(auvorechnungsimport_user_mail_opt_out($odb, 11, 2) === false, 'opt-out: another entity is not affected');
-check(auvorechnungsimport_set_user_mail_opt_out($odb, 11, 1, true) === true && count($odb->params) === 1, 'opt-out: saving twice keeps one row');
-check(auvorechnungsimport_set_user_mail_opt_out($odb, 11, 1, false) === true && auvorechnungsimport_user_mail_opt_out($odb, 11, 1) === false, 'opt-out: switching it off removes the choice');
-check(auvorechnungsimport_user_mail_opt_out($odb, 0, 1) === false && auvorechnungsimport_set_user_mail_opt_out($odb, 0, 1, true) === false, 'opt-out: no user, no choice');
-$odb = new OptOutDb();
-$odb->failOn = 'INSERT';
-check(auvorechnungsimport_set_user_mail_opt_out($odb, 11, 1, true) === false && end($odb->queries) === 'ROLLBACK' && !in_array('COMMIT', $odb->queries, true), 'opt-out: a failed write is rolled back, not committed');
-$odb = new OptOutDb();
-auvorechnungsimport_set_user_mail_opt_out($odb, 11, 1, true);
 check(preg_match('/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/', $odb->params['11:1']) === 1, 'opt-out: the acknowledgement time is stored with the choice');
+check(auvorechnungsimport_set_user_mail_opt_out($odb, $conf, $u11, true) === true && count($odb->params) === 1, 'opt-out: saving twice keeps one row');
+check(auvorechnungsimport_set_user_mail_opt_out($odb, $conf, $u11, false) === true && auvorechnungsimport_user_mail_opt_out($odb, 11, 1) === false, 'opt-out: switching it off removes the choice');
+check(auvorechnungsimport_set_user_mail_opt_out($odb, $conf, $u0, true) === false, 'opt-out: no user, no choice');
+$GLOBALS['optOutFail'] = true;
+check(auvorechnungsimport_set_user_mail_opt_out($odb, $conf, $u11, true) === false, 'opt-out: a failed save is reported');
+$GLOBALS['optOutFail'] = false;
 $odb = new OptOutDb();
 $odb->params['11:1'] = '';
 check(auvorechnungsimport_user_mail_opt_out($odb, 11, 1) === false, 'opt-out: an empty value is not an opt-out');
