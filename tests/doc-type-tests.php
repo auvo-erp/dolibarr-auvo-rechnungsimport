@@ -117,4 +117,7 @@ check(auvorechnungsimport_own_expense_condition(true, 7, 't.') === "(t.doc_type 
 check(auvorechnungsimport_own_expense_condition(false, 7) === '1 = 0', 'my receipts: nothing while the column is missing');
 check(auvorechnungsimport_own_expense_condition(true, 0) === '1 = 0', 'my receipts: nothing without a user');
 
+check(auvorechnungsimport_api_serves_doc_type('invoice') && auvorechnungsimport_api_serves_doc_type('') && auvorechnungsimport_api_serves_doc_type(null), 'API: invoices (and imports without a type) are served');
+check(!auvorechnungsimport_api_serves_doc_type('expense'), 'API: an expense receipt is not served (read, file, delete)');
+
 echo "OK: ".$checks." document type checks passed.\n";
