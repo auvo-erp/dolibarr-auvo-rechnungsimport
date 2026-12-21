@@ -159,5 +159,7 @@ function auvorechnungsimport_mail_opted_out($headers, callable $lookup, callable
 function auvorechnungsimport_set_user_mail_opt_out($db, $conf, $user, $optOut)
 {
 	if ((int) $user->id <= 0) return false;
+	// Not part of main.inc.php; the tests define their own stub.
+	if (!function_exists('dol_set_user_param')) require_once DOL_DOCUMENT_ROOT.'/core/lib/functions2.lib.php';
 	return dol_set_user_param($db, $conf, $user, array(AUVORECHNUNGSIMPORT_MAIL_OPT_OUT_PARAM => $optOut ? gmdate('Y-m-d H:i:s') : '')) > 0;
 }
