@@ -83,7 +83,8 @@ class AuvoRechnungsimportExpenseForwardService
 			$resql = $db->query("SELECT rowid FROM ".MAIN_DB_PREFIX."user WHERE rowid = ".$employeeId." AND statut = 1 AND entity IN (0, ".getEntity('user').")");
 			$employeeActive = $resql && $db->num_rows($resql) > 0;
 		}
-		$docType = auvorechnungsimport_import_doc_type($db, $import->id);
+		$stored = auvorechnungsimport_import_expense_data($db, $import->id);
+		$docType = $stored['doc_type'];
 		$reason = self::refusal(
 			auvorechnungsimport_expense_enabled(),
 			$user->hasRight('auvorechnungsimport', 'imports', 'write'),
@@ -92,7 +93,7 @@ class AuvoRechnungsimportExpenseForwardService
 			(int) $import->fk_facture_fourn,
 			$employeeId,
 			$employeeActive,
-			auvorechnungsimport_import_expense_owner($db, $import->id)
+			$stored['owner']
 		);
 		if ($reason !== '') return $reason;
 		// Only to someone who can open the receipt: right "own expense receipts" (or reading the imports).
@@ -118,12 +119,13 @@ class AuvoRechnungsimportExpenseForwardService
 	 */
 	public static function giveBack($db, $import, $user)
 	{
-		$ownerId = auvorechnungsimport_import_expense_owner($db, $import->id);
+		$stored = auvorechnungsimport_import_expense_data($db, $import->id);
+		$ownerId = $stored['owner'];
 		$reason = self::giveBackRefusal(
 			auvorechnungsimport_expense_enabled(),
 			$user->hasRight('auvorechnungsimport', 'imports', 'write'),
 			$ownerId > 0 && $ownerId === (int) $user->id,
-			auvorechnungsimport_import_doc_type($db, $import->id),
+			$stored['doc_type'],
 			(int) $import->status,
 			(int) $import->fk_facture_fourn
 		);

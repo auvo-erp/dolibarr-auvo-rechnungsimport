@@ -118,5 +118,78 @@ check($S::receiptGone(array(3, 4), array(9)) === true, 'its lines are deleted');
 check($S::receiptGone(array(3), array()) === true, 'the report has no lines at all');
 check($S::receiptGone(array(), array()) === false, 'taken before the lines were stored: stays taken');
 
+// releasableMany(): the list checks all taken receipts of a page with two queries (the reports, their lines).
+$coreDir = sys_get_temp_dir().'/auvo-report-test-'.getmypid();
+@mkdir($coreDir.'/expensereport/class', 0777, true);
+file_put_contents($coreDir.'/expensereport/class/expensereport.class.php', '<?php class ExpenseReport { const STATUS_DRAFT = 0; const STATUS_REFUSED = 99; }');
+define('DOL_DOCUMENT_ROOT', $coreDir);
+if (!defined('MAIN_DB_PREFIX')) define('MAIN_DB_PREFIX', 'llx_');
+function getEntity($element)
+{
+	return '1';
+}
+class ImportedInvoice
+{
+	const STATUS_IMPORTED = 2;
+	const STATUS_NEEDS_REVIEW = 1;
+}
+class ReceiptStub
+{
+	public $status = ImportedInvoice::STATUS_IMPORTED;
+	private $lines;
+	public function __construct($lines, $status = ImportedInvoice::STATUS_IMPORTED)
+	{
+		$this->lines = $lines;
+		$this->status = $status;
+	}
+	public function getExtractedData()
+	{
+		return array('expense_report_lines' => $this->lines);
+	}
+}
+class ReportDbStub
+{
+	public $queries = array();
+	// Reports: 10 draft with lines 100 and 101, 11 draft without lines, 12 validated with line 120.
+	public function query($sql)
+	{
+		$this->queries[] = $sql;
+		if (strpos($sql, 'FROM llx_expensereport WHERE') !== false) {
+			$rows = array();
+			foreach (array(10, 11) as $id) if (strpos($sql, (string) $id) !== false) $rows[] = (object) array('rowid' => $id);
+			return $rows;
+		}
+		if (strpos($sql, 'FROM llx_expensereport_det') !== false) {
+			return array((object) array('rowid' => 100, 'fk_expensereport' => 10), (object) array('rowid' => 101, 'fk_expensereport' => 10));
+		}
+		return false;
+	}
+	public function fetch_object(&$resql)
+	{
+		return array_shift($resql);
+	}
+}
+$db = new ReportDbStub();
+$many = $S::releasableMany($db, array(
+	1 => array('import' => new ReceiptStub(array(100, 101)), 'report' => 10),
+	2 => array('import' => new ReceiptStub(array(7)), 'report' => 10),
+	3 => array('import' => new ReceiptStub(array(8)), 'report' => 11),
+	4 => array('import' => new ReceiptStub(array(120)), 'report' => 12),
+	5 => array('import' => new ReceiptStub(array(7), ImportedInvoice::STATUS_NEEDS_REVIEW), 'report' => 10),
+	6 => array('import' => new ReceiptStub(array(7)), 'report' => 0),
+));
+check(count($db->queries) === 2, 'two queries for the whole list');
+check(strpos($db->queries[0], 'fk_statut IN (0, 99)') !== false, 'only draft and refused reports can give a receipt back');
+check($many[1] === false, 'a line of the receipt is still in the report');
+check($many[2] === true, 'its lines are gone from a report that still has others');
+check($many[3] === true, 'its lines are gone from an empty report');
+check($many[4] === false, 'a validated report cannot be opened');
+check($many[5] === false && $many[6] === false, 'only imported receipts with a report');
+check($S::releasableMany(new ReportDbStub(), array()) === array(), 'nothing to check, nothing asked');
+unlink($coreDir.'/expensereport/class/expensereport.class.php');
+rmdir($coreDir.'/expensereport/class');
+rmdir($coreDir.'/expensereport');
+rmdir($coreDir);
+
 echo $failures ? "expense-report-tests: $failures of $checks checks FAILED\n" : "expense-report-tests: $checks checks passed\n";
 exit($failures ? 1 : 0);

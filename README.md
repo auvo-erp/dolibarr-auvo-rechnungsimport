@@ -717,6 +717,7 @@ jedes Modul bleibt einzeln installier- und entfernbar.
 
 ### 1.2.0 (in Arbeit)
 
+- Intern: Die Importliste prüft „Beleg wieder öffnen“ für alle übernommenen Belege einer Seite mit zwei Abfragen statt mit zwei je Beleg; Dokumenttyp, Mitarbeiter und Spesenabrechnung eines Imports kommen in einer Abfrage statt in dreien (#41 C).
 - Neu: Positionen werden auch aus Tabellen ohne Einzelpreis gelesen (Menge, Text, USt-Satz, Zeilensumme, z. B. Mobilfunkrechnungen), wenn die Summe der Zeilen als Betrag auf der Rechnung steht.
 - Behoben: Die Schreibweise „Rechnungs-Nummer“ (mit Bindestrich) wird als Rechnungsnummer erkannt.
 - Behoben: „Nettorechnungsbetrag“ wird nicht mehr als Bruttobetrag gelesen; steht der USt-Satz vor dem Betrag, wird er als Nettosumme erkannt.

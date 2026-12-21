@@ -613,7 +613,7 @@ $listSuppliers = array();
 $listInvoiceRefs = array();
 $listReminders = array();
 $listExpenseOwners = array();
-$listReleasable = array(); // taken receipts whose report lines were deleted (#41 K)
+$releaseCandidates = array(); // taken receipts that may be opened again (#41 K), checked together below
 if ($resql) {
 	while ($row = $db->fetch_object($resql)) {
 		$rec = new ImportedInvoice($db);
@@ -628,10 +628,12 @@ if ($resql) {
 		$records[] = $rec;
 		// The same rule and rights as the button on the receipt page.
 		if ($shown('t.status') && (int) ($row->fk_expensereport ?? 0) > 0 && AuvoRechnungsimportExpenseReportService::mayRelease($user, (int) ($row->fk_user_expense ?? 0))) {
-			$listReleasable[$rec->id] = AuvoRechnungsimportExpenseReportService::releasable($db, $rec, (int) $row->fk_expensereport);
+			$releaseCandidates[(int) $rec->id] = array('import' => $rec, 'report' => (int) $row->fk_expensereport);
 		}
 	}
 }
+// One query for the reports and one for their lines, not two for every taken receipt of the page.
+$listReleasable = AuvoRechnungsimportExpenseReportService::releasableMany($db, $releaseCandidates);
 // A duplicate that was never analysed has no supplier and no recognized name: show the supplier of the existing
 // supplier invoice, or of the earlier import, it duplicates (one query each, only for these rows).
 $duplicateOf = array('invoice' => array(), 'import' => array());

@@ -108,11 +108,37 @@ function auvorechnungsimport_own_expense_condition($hasColumn, $userId, $alias =
  */
 function auvorechnungsimport_import_doc_type($db, $id)
 {
-	if (!auvorechnungsimport_has_doc_type_column($db)) return AUVORECHNUNGSIMPORT_DOC_TYPE_INVOICE;
-	$resql = $db->query("SELECT doc_type FROM ".MAIN_DB_PREFIX."auvorechnungsimport_importedinvoice WHERE rowid = ".((int) $id));
-	$obj = $resql ? $db->fetch_object($resql) : null;
-	return auvorechnungsimport_normalize_doc_type($obj ? $obj->doc_type : '');
+	return auvorechnungsimport_import_expense_data($db, $id)['doc_type'];
 }
+
+/**
+ * Document type, employee and expense report of a stored import in one query. Before update_003.sql (no columns) it is an
+ * invoice without employee and report; before update_004.sql there is no report.
+ *
+ * @param DoliDB $db
+ * @param int    $importId
+ * @return array{doc_type:string,owner:int,report:int} doc_type invoice or expense; owner = fk_user_expense; report = fk_expensereport (0 when none)
+ */
+function auvorechnungsimport_import_expense_data($db, $importId)
+{
+	$data = array('doc_type' => AUVORECHNUNGSIMPORT_DOC_TYPE_INVOICE, 'owner' => 0, 'report' => 0);
+	if ((int) $importId <= 0 || !auvorechnungsimport_has_doc_type_column($db)) return $data;
+	$from = " FROM ".MAIN_DB_PREFIX."auvorechnungsimport_importedinvoice WHERE rowid = ".((int) $importId);
+	// Before update_004.sql there is no fk_expensereport and the first query fails: ask again without it, so a current
+	// installation pays for one query and no schema probe.
+	$resql = $db->query("SELECT doc_type, fk_user_expense, fk_expensereport, entity".$from);
+	if (!$resql) $resql = $db->query("SELECT doc_type, fk_user_expense, entity".$from);
+	$obj = $resql ? $db->fetch_object($resql) : null;
+	if ($obj) {
+		$data['doc_type'] = auvorechnungsimport_normalize_doc_type($obj->doc_type);
+		$data['report'] = (int) ($obj->fk_expensereport ?? 0);
+		// The employee only of an import of this entity (as the owner lookup was before): another entity's receipt is nobody's here.
+		$visible = in_array((int) ($obj->entity ?? 0), array_map('intval', explode(',', getEntity('importedinvoice'))), true);
+		$data['owner'] = $visible ? (int) ($obj->fk_user_expense ?? 0) : 0;
+	}
+	return $data;
+}
+
 
 /**
  * May the user see this import and its file? Readers of the invoice import may; an employee only their own expense
@@ -132,37 +158,6 @@ function auvorechnungsimport_user_can_view_import($db, $user, $importId)
 	$sql .= " AND entity IN (".getEntity('importedinvoice').") AND ".auvorechnungsimport_own_expense_condition(true, (int) $user->id);
 	$resql = $db->query($sql);
 	return $resql && $db->num_rows($resql) > 0;
-}
-
-/**
- * Expense report a receipt was taken into (fk_expensereport, #29), 0 when none or the column does not exist yet.
- *
- * @param DoliDB $db
- * @param int    $importId
- * @return int
- */
-function auvorechnungsimport_import_expense_report($db, $importId)
-{
-	// Before update_004.sql the column is missing and the query fails: no report.
-	$resql = $db->query("SELECT fk_expensereport FROM ".MAIN_DB_PREFIX."auvorechnungsimport_importedinvoice WHERE rowid = ".((int) $importId));
-	$obj = $resql ? $db->fetch_object($resql) : null;
-	return $obj ? (int) $obj->fk_expensereport : 0;
-}
-
-/**
- * The employee an expense receipt belongs to (fk_user_expense), 0 when none or the column does not exist yet.
- *
- * @param DoliDB $db
- * @param int    $importId
- * @return int
- */
-function auvorechnungsimport_import_expense_owner($db, $importId)
-{
-	if (!auvorechnungsimport_has_doc_type_column($db)) return 0;
-	$resql = $db->query("SELECT fk_user_expense FROM ".MAIN_DB_PREFIX."auvorechnungsimport_importedinvoice WHERE rowid = ".((int) $importId)
-		." AND entity IN (".getEntity('importedinvoice').")");
-	$obj = $resql ? $db->fetch_object($resql) : null;
-	return $obj ? (int) $obj->fk_user_expense : 0;
 }
 
 /**

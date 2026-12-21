@@ -52,7 +52,8 @@ $id = GETPOSTINT('id');
 $action = GETPOST('action', 'aZ09');
 // An expense receipt (#29) is shown on this page read only: to its employee and to readers of the invoice import. Its
 // fields and lines are saved here (savereceipt); otherwise it can only be forwarded, given back or deleted.
-$isReceipt = $id > 0 && auvorechnungsimport_import_doc_type($db, $id) === AUVORECHNUNGSIMPORT_DOC_TYPE_EXPENSE;
+$storedExpense = auvorechnungsimport_import_expense_data($db, $id);
+$isReceipt = $storedExpense['doc_type'] === AUVORECHNUNGSIMPORT_DOC_TYPE_EXPENSE;
 if ($isReceipt) {
 	if (!auvorechnungsimport_expense_enabled() || !auvorechnungsimport_user_can_view_import($db, $user, $id)) accessforbidden();
 	if (!in_array($action, array('', 'delete', 'confirm_delete', 'forward', 'confirm_forward', 'giveback', 'savereceipt', 'attachreport', 'releasereceipt', 'reprocess'), true)) accessforbidden('Not available for an expense receipt');
@@ -725,7 +726,7 @@ if (in_array($action, array('createorder', 'releaseorder', 'attachpdf'), true) &
 }
 
 // A receipt's employee (#29), who may edit it while it is open.
-$receiptOwnerId = $isReceipt ? auvorechnungsimport_import_expense_owner($db, $object->id) : 0;
+$receiptOwnerId = $isReceipt ? $storedExpense['owner'] : 0;
 $canEdit = $isReceipt && AuvoRechnungsimportExpenseReceiptService::canEdit(AUVORECHNUNGSIMPORT_DOC_TYPE_EXPENSE, $receiptOwnerId, (int) $user->id, (int) $object->status);
 // Recognize again: the accounting, and the employee on their own open receipt (their entries are replaced).
 if ($action == 'reprocess' && ($user->hasRight('auvorechnungsimport', 'imports', 'write') || $canEdit) && !in_array((int) $object->status, array(ImportedInvoice::STATUS_IMPORTED, ImportedInvoice::STATUS_DUPLICATE, ImportedInvoice::STATUS_SPAM_REVIEW, ImportedInvoice::STATUS_SPAM_CONFIRMED, ImportedInvoice::STATUS_REJECTED), true)) {
@@ -852,7 +853,7 @@ if ($action == 'confirm_forward' && GETPOST('confirm') == 'yes') {
 	}
 	setEventMessages($langs->trans($forwardRefusal), null, 'errors');
 }
-$receiptReportId = $isReceipt ? auvorechnungsimport_import_expense_report($db, $object->id) : 0;
+$receiptReportId = $isReceipt ? $storedExpense['report'] : 0;
 // A receipt whose lines were deleted from the report can be opened again, by its employee or the accounting.
 $mayReleaseReceipt = $receiptReportId > 0 && AuvoRechnungsimportExpenseReportService::mayRelease($user, $receiptOwnerId);
 if ($action === 'releasereceipt' && $mayReleaseReceipt) {
