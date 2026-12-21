@@ -13,6 +13,8 @@
  * helpers below only run inside Dolibarr.
  */
 
+require_once dirname(__DIR__, 2).'/class/service/schemacheck.service.php';
+
 if (!defined('AUVORECHNUNGSIMPORT_DOC_TYPE_INVOICE')) define('AUVORECHNUNGSIMPORT_DOC_TYPE_INVOICE', 'invoice');
 if (!defined('AUVORECHNUNGSIMPORT_DOC_TYPE_EXPENSE')) define('AUVORECHNUNGSIMPORT_DOC_TYPE_EXPENSE', 'expense');
 
@@ -51,12 +53,7 @@ function auvorechnungsimport_invoice_doc_type_condition($hasColumn, $alias = '')
  */
 function auvorechnungsimport_has_doc_type_column($db)
 {
-	static $hasColumn = null;
-	if ($hasColumn === null) {
-		$resql = $db->DDLDescTable(MAIN_DB_PREFIX.'auvorechnungsimport_importedinvoice', 'doc_type');
-		$hasColumn = $resql && $db->num_rows($resql) > 0;
-	}
-	return $hasColumn;
+	return AuvoRechnungsimportSchemaCheck::hasColumn($db, 'doc_type');
 }
 
 /**

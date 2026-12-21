@@ -13,6 +13,8 @@
  * none and nothing is stored.
  */
 
+require_once dirname(__DIR__, 2).'/class/service/schemacheck.service.php';
+
 /** Length of the column trace_id; longer values are cut. */
 if (!defined('AUVORECHNUNGSIMPORT_TRACE_ID_LENGTH')) define('AUVORECHNUNGSIMPORT_TRACE_ID_LENGTH', 255);
 
@@ -48,11 +50,6 @@ function auvorechnungsimport_trace_id_search($value)
  */
 function auvorechnungsimport_has_trace_id_column($db)
 {
-	static $hasColumn = null;
-	if ($hasColumn === null) {
-		$resql = $db->DDLDescTable(MAIN_DB_PREFIX.'auvorechnungsimport_importedinvoice', 'trace_id');
-		$hasColumn = $resql && $db->num_rows($resql) > 0;
-	}
-	return $hasColumn;
+	return AuvoRechnungsimportSchemaCheck::hasColumn($db, 'trace_id');
 }
 

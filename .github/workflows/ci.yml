@@ -91,3 +91,6 @@ jobs:
 
       - name: Document type tests
         run: php tests/doc-type-tests.php
+
+      - name: Schema check tests
+        run: php tests/schema-check-tests.php
