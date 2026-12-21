@@ -717,6 +717,7 @@ jedes Modul bleibt einzeln installier- und entfernbar.
 
 ### 1.2.0 (in Arbeit)
 
+- Intern: Welche Aktion in welchem Status der Importe möglich ist (neu zuordnen, Spam, Ablehnen, Dublette, Weiterleiten, Speichern, Statusanzeige), steht in einer Tabelle (`AuvoRechnungsimportImportStatusRules`) statt in Listen in der Card (Löschen, Fortschrittsanzeige und Rücksprung der Liste folgen mit der Aktionsbündelung); das Verhalten bleibt gleich (#41 Q).
 - Neu: Positionen werden auch aus Tabellen ohne Einzelpreis gelesen (Menge, Text, USt-Satz, Zeilensumme, z. B. Mobilfunkrechnungen), wenn die Summe der Zeilen als Betrag auf der Rechnung steht.
 - Behoben: Die Schreibweise „Rechnungs-Nummer“ (mit Bindestrich) wird als Rechnungsnummer erkannt.
 - Behoben: „Nettorechnungsbetrag“ wird nicht mehr als Bruttobetrag gelesen; steht der USt-Satz vor dem Betrag, wird er als Nettosumme erkannt.
