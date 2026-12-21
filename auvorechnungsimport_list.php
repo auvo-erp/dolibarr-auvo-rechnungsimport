@@ -535,7 +535,7 @@ print '<div class="div-table-responsive"><table class="noborder centpercent list
 
 // Search row
 $filterButtonsCell = '<td class="liste_titre center maxwidthsearch">'.$form->showFilterButtons($selectorLeft ? 'left' : '').'</td>';
-print '<tr class="liste_titre">';
+print '<tr class="liste_titre liste_titre_filter">';
 if ($selectorLeft) print $filterButtonsCell;
 if ($shown('t.rowid')) print '<td class="liste_titre"><input class="flat maxwidth50" type="text" name="search_id" value="'.($searchId ?: '').'"></td>';
 if ($shown('t.ref')) print '<td class="liste_titre"><input class="flat maxwidth75" type="text" name="search_ref" value="'.dol_escape_htmltag($searchRef).'"></td>';
