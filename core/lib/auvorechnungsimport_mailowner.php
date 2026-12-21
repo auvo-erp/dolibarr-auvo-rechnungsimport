@@ -80,7 +80,8 @@ function auvorechnungsimport_mail_address_variants($address)
 }
 
 /**
- * The employee a mail belongs to, 0 for none (see the rule above).
+ * The employee a mail belongs to, 0 for none (see the rule above). Also 0 when To holds another recipient of the employee's
+ * domain: such a mail is probably not private.
  *
  * @param string   $headers Raw mail headers
  * @param callable $lookup  function (string $address): array<int,int> ids of active users with that email who may have
@@ -92,16 +93,32 @@ function auvorechnungsimport_mail_receipt_owner($headers, callable $lookup, $byS
 {
 	$steps = array(auvorechnungsimport_mail_header_addresses($headers, 'To'));
 	if ($bySender) $steps[] = auvorechnungsimport_mail_header_addresses($headers, 'From');
-	foreach ($steps as $addresses) {
+	foreach ($steps as $stepNo => $addresses) {
 		$owners = array();
+		$domainOf = array(); // user id => domains of his addresses in this field
 		foreach ($addresses as $address) {
 			foreach (auvorechnungsimport_mail_address_variants($address) as $variant) {
 				foreach ((array) $lookup($variant) as $userId) {
-					if ((int) $userId > 0) $owners[(int) $userId] = true;
+					if ((int) $userId > 0) {
+						$owners[(int) $userId] = true;
+						$domainOf[(int) $userId][substr(strrchr($address, '@'), 1)] = true;
+					}
 				}
 			}
 		}
-		if (count($owners) === 1) return (int) array_key_first($owners);
+		if (count($owners) !== 1) continue;
+		$owner = (int) array_key_first($owners);
+		if ($stepNo === 0) {
+			// To: another recipient from the company of the employee means the mail is probably not private (it goes to
+			// accounting, not to "my receipts"). Recipients of other domains do not matter.
+			foreach ($addresses as $address) {
+				$domain = substr(strrchr($address, '@'), 1);
+				if (isset($domainOf[$owner][$domain]) && !array_filter(auvorechnungsimport_mail_address_variants($address), function ($v) use ($lookup, $owner) {
+					return in_array($owner, array_map('intval', (array) $lookup($v)), true);
+				})) return 0;
+			}
+		}
+		return $owner;
 	}
 	return 0;
 }
@@ -131,8 +148,7 @@ function auvorechnungsimport_user_mail_opt_out($db, $userId, $entity)
 }
 
 /**
- * Whether a mail is not imported because the employee it is addressed to (To, never the sender) has opted out, unless another
- * recipient is from the same domain (probably not a private mail). The sender
+ * Whether a mail is not imported because the employee it is addressed to (To, never the sender) has opted out. The sender
  * fallback of auvorechnungsimport_mail_receipt_owner() is left out on purpose: an employee who sends something to the collector
  * themselves wants it imported.
  *
@@ -145,20 +161,6 @@ function auvorechnungsimport_mail_opted_out($headers, callable $lookup, callable
 {
 	$owner = auvorechnungsimport_mail_receipt_owner($headers, $lookup, false);
 	if ($owner <= 0) return false;
-	// Another recipient from the company of the employee: probably not a private mail, so it is imported.
-	$ownDomains = array();
-	$others = array();
-	foreach (auvorechnungsimport_mail_header_addresses($headers, 'To') as $address) {
-		$isOwn = false;
-		foreach (auvorechnungsimport_mail_address_variants($address) as $variant) {
-			if (in_array($owner, array_map('intval', (array) $lookup($variant)), true)) $isOwn = true;
-		}
-		if ($isOwn) $ownDomains[substr(strrchr($address, '@'), 1)] = true;
-		else $others[] = substr(strrchr($address, '@'), 1);
-	}
-	foreach ($others as $domain) {
-		if (isset($ownDomains[$domain])) return false;
-	}
 	return $optOut($owner);
 }
 
