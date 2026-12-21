@@ -171,6 +171,62 @@ check(auvorechnungsimport_mail_opted_out("To: volker+belege@club.de, volker@club
 check(auvorechnungsimport_mail_opted_out("To: volker@club.de", $lookup, function ($userId) { return null; }) === null, 'mail: an unreadable choice is passed on as unknown');
 check(auvorechnungsimport_mail_opted_out("To: info@club.de", $lookup, function ($userId) { return null; }) === false, 'mail: the choice is only read when a mail belongs to an employee');
 
+// Same mail again (Message-ID already on an import).
+function getEntity($element)
+{
+	return '1';
+}
+class TraceDb
+{
+	public $rows = array();
+	public $fail = false;
+	public $sql = '';
+	public $columns = array('rowid', 'trace_id');
+	public function DDLDescTable($table)
+	{
+		$rows = array();
+		foreach ($this->columns as $c) $rows[] = (object) array('Field' => $c);
+		return (object) array('rows' => $rows);
+	}
+	public function escape($text)
+	{
+		return addslashes($text);
+	}
+	public function plimit($n)
+	{
+		return ' LIMIT '.(int) $n;
+	}
+	public function query($sql)
+	{
+		$this->sql = $sql;
+		if ($this->fail) return false;
+		$hit = array();
+		foreach ($this->rows as $id => $trace) {
+			if (strpos($sql, "trace_id = '".addslashes($trace)."'") !== false) $hit[] = (object) array('rowid' => $id);
+		}
+		return (object) array('rows' => $hit);
+	}
+	public function fetch_object($resql)
+	{
+		return array_shift($resql->rows) ?: false;
+	}
+}
+$tdb = new TraceDb();
+$tdb->rows = array(7 => '<same@x.de>');
+check(auvorechnungsimport_find_import_by_trace_id($tdb, '<same@x.de>') === 7, 'same mail: an import with this Message-ID is found');
+check(auvorechnungsimport_find_import_by_trace_id($tdb, '<other@x.de>') === 0, 'same mail: another Message-ID is a new mail');
+check(auvorechnungsimport_find_import_by_trace_id($tdb, '') === 0 && strpos($tdb->sql, '<other@x.de>') !== false, 'same mail: no Message-ID, no lookup (a mail without one is always imported)');
+check(strpos($tdb->sql, 'entity IN (1)') !== false, 'same mail: only the current entity');
+$tdb->fail = true;
+check(auvorechnungsimport_find_import_by_trace_id($tdb, '<same@x.de>') === null, 'same mail: a failed lookup is null, the mail is imported as before');
+$tdb->fail = false;
+// The schema check caches the columns of a table per request: forget them to test a table without the column.
+$cache = new ReflectionProperty('AuvoRechnungsimportSchemaCheck', 'columns');
+$cache->setAccessible(true);
+$cache->setValue(null, array());
+$tdb->columns = array('rowid');
+check(auvorechnungsimport_find_import_by_trace_id($tdb, '<same@x.de>') === 0, 'same mail: without the trace_id column nothing is looked up');
+
 if ($failures) {
 	echo "mail-owner-tests: $failures of $checks checks FAILED\n";
 	exit(1);

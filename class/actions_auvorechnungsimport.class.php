@@ -100,6 +100,15 @@ class ActionsAuvoRechnungsimport extends CommonHookActions
 				return 1;
 			}
 		}
+		// The same mail again (its Message-ID is already on an import: the same message in the mailbox of a second recipient): not
+		// imported twice. The collector handles it like any other mail. A failed lookup imports as before.
+		$traceId = auvorechnungsimport_trace_id_clean(auvorechnungsimport_mail_message_id((string) ($parameters['header'] ?? '')));
+		$earlierImport = auvorechnungsimport_find_import_by_trace_id($this->db, $traceId);
+		if ($earlierImport) {
+			$this->appendEmailCollectorLog($object, $langs->trans('AuvoRechnungsimportEmailSameMessage', $earlierImport));
+			dol_syslog('AuVo Rechnungsimport Email Collector: mail not imported again, the Message-ID is already on import '.$earlierImport, LOG_INFO);
+			return 1;
+		}
 		$files = array();
 		$readErrors = array();
 		$skippedExtensions = array();
@@ -165,8 +174,7 @@ class ActionsAuvoRechnungsimport extends CommonHookActions
 			$receiptOwnerId = auvorechnungsimport_mail_receipt_owner((string) $parameters['header'], $lookup, auvorechnungsimport_expense_mail_by_sender());
 		}
 		$receiptFiles = 0;
-		// Trace ID of every import of this mail: its Message-ID, to find the import from the mail server's message trace.
-		$traceId = auvorechnungsimport_trace_id_clean(auvorechnungsimport_mail_message_id((string) ($parameters['header'] ?? '')));
+		// Trace ID of every import of this mail: its Message-ID (read above), to find the import from the mail server's message trace.
 
 		$writtenFiles = array();
 		$queuedFiles = 0;
