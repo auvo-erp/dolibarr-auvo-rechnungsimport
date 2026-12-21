@@ -286,9 +286,10 @@ class Auvorechnungsimport extends DolibarrApi
 		$ownOnly = $this->access($action);
 		$id = (int) $id;
 		$object = new ImportedInvoice($this->db);
-		// Another entity, or with the own-imports right an import of someone else, counts as not found.
+		// Another entity, an expense receipt (the API hands out invoices only), or with the own-imports right an import of someone else, counts as not found.
 		if ($id < 1 || $object->fetch($id) <= 0 || !in_array((int) $object->entity, array_map('intval', explode(',', getEntity('importedinvoice'))), true)
-			|| ($ownOnly && (int) $object->fk_user_creat !== (int) DolibarrApiAccess::$user->id)) {
+			|| ($ownOnly && (int) $object->fk_user_creat !== (int) DolibarrApiAccess::$user->id)
+			|| !auvorechnungsimport_api_serves_doc_type(auvorechnungsimport_import_doc_type($this->db, $id))) {
 			throw new RestException(404, 'Import not found');
 		}
 		return $object;

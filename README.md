@@ -717,6 +717,7 @@ jedes Modul bleibt einzeln installier- und entfernbar.
 
 ### 1.2.0 (in Arbeit)
 
+- Behoben: Die REST-API liefert nur Rechnungen. Abruf, Datei und Löschen eines Imports gaben bisher auch Spesenbelege heraus, obwohl die Liste sie ausblendet; sie gelten jetzt als nicht gefunden.
 - Neu: Positionen werden auch aus Tabellen ohne Einzelpreis gelesen (Menge, Text, USt-Satz, Zeilensumme, z. B. Mobilfunkrechnungen), wenn die Summe der Zeilen als Betrag auf der Rechnung steht.
 - Behoben: Die Schreibweise „Rechnungs-Nummer“ (mit Bindestrich) wird als Rechnungsnummer erkannt.
 - Behoben: „Nettorechnungsbetrag“ wird nicht mehr als Bruttobetrag gelesen; steht der USt-Satz vor dem Betrag, wird er als Nettosumme erkannt.

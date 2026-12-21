@@ -100,6 +100,18 @@ function auvorechnungsimport_own_expense_condition($hasColumn, $userId, $alias =
 }
 
 /**
+ * Whether the REST API serves an import of this document type. It hands out invoices only: the list already filters on them, the
+ * single calls (read, file, delete) must not hand out an expense receipt the list hides.
+ *
+ * @param string $docType Document type of the import
+ * @return bool
+ */
+function auvorechnungsimport_api_serves_doc_type($docType)
+{
+	return auvorechnungsimport_normalize_doc_type($docType) === AUVORECHNUNGSIMPORT_DOC_TYPE_INVOICE;
+}
+
+/**
  * Document type of a stored import: invoice or expense (invoice when the column does not exist yet).
  *
  * @param DoliDB $db
