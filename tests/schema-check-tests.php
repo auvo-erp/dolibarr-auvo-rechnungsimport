@@ -39,6 +39,8 @@ class SchemaStubDb
 	public $queries = 0;
 	private $columns;
 	private $rows = array();
+	/** @var array<int,string>|null Columns of llx_expensereport_extrafields, null: the query fails */
+	public $extraColumns = array();
 
 	/**
 	 * @param array<int,string>|null $columns Columns, null: the query fails
@@ -51,8 +53,9 @@ class SchemaStubDb
 	public function DDLDescTable($table, $field = '')
 	{
 		$this->queries++;
-		if ($this->columns === null) return false;
-		$this->rows = $this->columns;
+		$columns = $table === MAIN_DB_PREFIX.'expensereport_extrafields' ? $this->extraColumns : $this->columns;
+		if ($columns === null) return false;
+		$this->rows = $columns;
 		return true;
 	}
 
@@ -104,6 +107,67 @@ $moduleDescriptor = (string) file_get_contents(__DIR__.'/../core/modules/modAuvo
 foreach (AuvoRechnungsimportSchemaCheck::EXPENSE_REPORT_EXTRAFIELDS as $name) {
 	check(strpos($moduleDescriptor, "'".$name."' => array(") !== false, "extra field $name is created by the module descriptor");
 }
+preg_match_all("/'(auvori_(?!customer_no)\\w+)' => array\\('AuvoRechnungsimportEfReport/", $moduleDescriptor, $created);
+check(count($created[1]) === count(AuvoRechnungsimportSchemaCheck::EXPENSE_REPORT_EXTRAFIELDS) && !array_diff($created[1], AuvoRechnungsimportSchemaCheck::EXPENSE_REPORT_EXTRAFIELDS), 'the descriptor creates exactly the registered expense report extra fields (a new one must be registered)');
+
+// Definition (llx_extrafields) and column (llx_expensereport_extrafields) are two levels.
+$all6 = AuvoRechnungsimportSchemaCheck::EXPENSE_REPORT_EXTRAFIELDS;
+$classify = array('AuvoRechnungsimportSchemaCheck', 'classifyExtraFields');
+check(call_user_func($classify, $all6, $all6) === array('definition' => array(), 'column' => array()), 'extra fields: all defined with a column, nothing missing');
+check(call_user_func($classify, array(), array()) === array('definition' => $all6, 'column' => array()), 'extra fields: no definition at all');
+check(call_user_func($classify, array_diff($all6, array('auvori_title')), $all6)['definition'] === array('auvori_title'), 'extra fields: only the title lacks a definition');
+check(call_user_func($classify, $all6, array_diff($all6, array('auvori_kind'))) === array('definition' => array(), 'column' => array('auvori_kind')), 'extra fields: defined, but the column is missing');
+check(call_user_func($classify, array('auvori_kind'), array('auvori_kind', 'auvori_title'))['definition'] === array_values(array_diff($all6, array('auvori_kind'))), 'extra fields: a column without a definition counts as no definition');
+
+// The reading part with a stub of Dolibarr's ExtraFields (definitions, error).
+$fakeRoot = sys_get_temp_dir().'/schema-check-'.getmypid();
+mkdir($fakeRoot.'/core/class', 0777, true);
+file_put_contents($fakeRoot.'/core/class/extrafields.class.php', "<?php\n");
+define('DOL_DOCUMENT_ROOT', $fakeRoot);
+class ExtraFields
+{
+	public static $labels = array();
+	public static $nextError = '';
+	public $attributes = array();
+	public $error = '';
+	public function __construct($db)
+	{
+	}
+	public function fetch_name_optionals_label($elementType)
+	{
+		$this->attributes[$elementType]['label'] = self::$labels;
+		$this->error = self::$nextError;
+		return self::$labels;
+	}
+}
+$labels = array_fill_keys($all6, 'x');
+AuvoRechnungsimportSchemaCheck::reset();
+ExtraFields::$labels = $labels;
+$db = new SchemaStubDb($all);
+$db->extraColumns = $all6;
+check(AuvoRechnungsimportSchemaCheck::missingExpenseReportExtraFields($db) === array('definition' => array(), 'column' => array()), 'reading: all six extra fields present');
+AuvoRechnungsimportSchemaCheck::reset();
+ExtraFields::$labels = array_diff_key($labels, array('auvori_project' => 1));
+check(AuvoRechnungsimportSchemaCheck::missingExpenseReportExtraFields($db)['definition'] === array('auvori_project'), 'reading: only the project definition is missing');
+AuvoRechnungsimportSchemaCheck::reset();
+ExtraFields::$labels = $labels;
+$db->extraColumns = array_diff($all6, array('auvori_destination'));
+check(AuvoRechnungsimportSchemaCheck::missingExpenseReportExtraFields($db)['column'] === array('auvori_destination'), 'reading: definition there, column missing');
+AuvoRechnungsimportSchemaCheck::reset();
+ExtraFields::$labels = array();
+ExtraFields::$nextError = 'DB_ERROR_NOSUCHTABLE';
+$db->extraColumns = $all6;
+check(AuvoRechnungsimportSchemaCheck::missingExpenseReportExtraFields($db) === null, 'reading: an error while loading the definitions is not reported as six missing fields');
+AuvoRechnungsimportSchemaCheck::reset();
+ExtraFields::$nextError = '';
+ExtraFields::$labels = $labels;
+$db->extraColumns = null;
+check(AuvoRechnungsimportSchemaCheck::missingExpenseReportExtraFields($db) === null, 'reading: a failed read of the extra fields table is an error as well');
+AuvoRechnungsimportSchemaCheck::reset();
+unlink($fakeRoot.'/core/class/extrafields.class.php');
+rmdir($fakeRoot.'/core/class');
+rmdir($fakeRoot.'/core');
+rmdir($fakeRoot);
 
 // A failed query is not a missing column.
 AuvoRechnungsimportSchemaCheck::reset();

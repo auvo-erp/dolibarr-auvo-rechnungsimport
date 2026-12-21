@@ -38,8 +38,8 @@ class AuvoRechnungsimportSchemaCheck
 	 */
 	const EXPENSE_REPORT_EXTRAFIELDS = array('auvori_kind', 'auvori_title', 'auvori_soc', 'auvori_project', 'auvori_contact', 'auvori_destination');
 
-	/** @var array<string,bool>|false|null column (lower case) => true; false: the read failed; null: not read yet */
-	private static $columns = null;
+	/** @var array<string,array<string,bool>|false> table => column (lower case) => true; false: the read failed */
+	private static $columns = array();
 
 	/**
 	 * Whether the import table has the column; read once per request. False when the column is missing and when the query failed
@@ -51,8 +51,8 @@ class AuvoRechnungsimportSchemaCheck
 	 */
 	public static function hasColumn($db, $column)
 	{
-		self::load($db);
-		return is_array(self::$columns) && isset(self::$columns[strtolower($column)]);
+		$columns = self::columnsOf($db, self::TABLE);
+		return is_array($columns) && isset($columns[strtolower($column)]);
 	}
 
 	/**
@@ -63,22 +63,40 @@ class AuvoRechnungsimportSchemaCheck
 	 */
 	public static function missingColumns($db)
 	{
-		self::load($db);
-		return is_array(self::$columns) ? array_diff_key(self::UPDATE_COLUMNS, self::$columns) : null;
+		$columns = self::columnsOf($db, self::TABLE);
+		return is_array($columns) ? array_diff_key(self::UPDATE_COLUMNS, $columns) : null;
 	}
 
 	/**
-	 * The extra fields of the expense report that Dolibarr does not know (the module creates them when it is activated).
+	 * What the expense report extra fields lack. Two levels: Dolibarr's definition (llx_extrafields) and the column that holds the
+	 * value (llx_expensereport_extrafields). Without the column a value is dropped without an error.
 	 *
 	 * @param DoliDB $db
-	 * @return array<int,string>
+	 * @return array{definition:array<int,string>,column:array<int,string>}|null null when Dolibarr's definitions or the table could not
+	 *         be read (a database error, not a missing field)
 	 */
 	public static function missingExpenseReportExtraFields($db)
 	{
 		require_once DOL_DOCUMENT_ROOT.'/core/class/extrafields.class.php';
 		$extrafields = new ExtraFields($db);
 		$extrafields->fetch_name_optionals_label('expensereport');
-		return array_values(array_diff(self::EXPENSE_REPORT_EXTRAFIELDS, array_keys($extrafields->attributes['expensereport']['label'] ?? array())));
+		$columns = self::columnsOf($db, 'expensereport_extrafields');
+		if (!empty($extrafields->error) || !is_array($columns)) return null;
+		return self::classifyExtraFields(array_keys($extrafields->attributes['expensereport']['label'] ?? array()), array_keys($columns));
+	}
+
+	/**
+	 * Which of the expense report extra fields have no definition and which have a definition but no column (pure).
+	 *
+	 * @param array<int,string> $defined Names Dolibarr knows
+	 * @param array<int,string> $columns Columns of the extra fields table
+	 * @return array{definition:array<int,string>,column:array<int,string>}
+	 */
+	public static function classifyExtraFields(array $defined, array $columns)
+	{
+		$noDefinition = array_values(array_diff(self::EXPENSE_REPORT_EXTRAFIELDS, $defined));
+		$noColumn = array_values(array_diff(array_intersect(self::EXPENSE_REPORT_EXTRAFIELDS, $defined), $columns));
+		return array('definition' => $noDefinition, 'column' => $noColumn);
 	}
 
 	/**
@@ -88,26 +106,27 @@ class AuvoRechnungsimportSchemaCheck
 	 */
 	public static function reset()
 	{
-		self::$columns = null;
+		self::$columns = array();
 	}
 
 	/**
+	 * Columns of a table (lower case name => true), read once per request; false when the query failed.
+	 *
 	 * @param DoliDB $db
-	 * @return void
+	 * @param string $table Table name without prefix
+	 * @return array<string,bool>|false
 	 */
-	private static function load($db)
+	private static function columnsOf($db, $table)
 	{
-		if (self::$columns !== null) return;
-		$resql = $db->DDLDescTable(MAIN_DB_PREFIX.self::TABLE);
-		if (!$resql) {
-			self::$columns = false;
-			return;
-		}
-		self::$columns = array();
+		if (isset(self::$columns[$table])) return self::$columns[$table];
+		$resql = $db->DDLDescTable(MAIN_DB_PREFIX.$table);
+		if (!$resql) return self::$columns[$table] = false;
+		$columns = array();
 		while ($row = $db->fetch_object($resql)) {
 			// MySQL answers with "Field", PostgreSQL with "attname".
 			$name = strtolower((string) ($row->Field ?? $row->attname ?? ''));
-			if ($name !== '') self::$columns[$name] = true;
+			if ($name !== '') $columns[$name] = true;
 		}
+		return self::$columns[$table] = $columns;
 	}
 }

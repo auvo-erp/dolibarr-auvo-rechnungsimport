@@ -152,8 +152,15 @@ if ($missingColumns === null) {
 // The extra fields of the expense report (only with expense receipts and the Dolibarr expense reports on) come with the activation as well.
 if (auvorechnungsimport_expense_enabled() && isModEnabled('expensereport')) {
 	$missingFields = AuvoRechnungsimportSchemaCheck::missingExpenseReportExtraFields($db);
-	if (!empty($missingFields)) {
-		print '<div class="warning">'.$langs->trans('AuvoRechnungsimportSchemaMissingExtraFields', dol_escape_htmltag(implode(', ', $missingFields))).'</div>';
+	if ($missingFields === null) {
+		print '<div class="error">'.$langs->trans('AuvoRechnungsimportSchemaExtraFieldsFailed').'</div>';
+	} else {
+		if (!empty($missingFields['definition'])) {
+			print '<div class="warning">'.$langs->trans('AuvoRechnungsimportSchemaMissingExtraFields', dol_escape_htmltag(implode(', ', $missingFields['definition']))).'</div>';
+		}
+		if (!empty($missingFields['column'])) {
+			print '<div class="warning">'.$langs->trans('AuvoRechnungsimportSchemaMissingExtraFieldColumns', dol_escape_htmltag(implode(', ', $missingFields['column']))).'</div>';
+		}
 	}
 }
 
