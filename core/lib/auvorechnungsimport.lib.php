@@ -3178,6 +3178,12 @@ function auvorechnungsimport_line_mode($db, $fkSoc, $line, $hasProduct)
 function auvorechnungsimport_learn_line_mode($db, $user, $fkSoc, $line, $mode)
 {
 	global $conf;
+	// A line left out only because it is an information line (quantity 0) is not learned: the rule would also leave out
+	// the same label next month with a quantity (usage-based items).
+	require_once __DIR__.'/auvorechnungsimport_structured.php';
+	if ($mode === 'skip' && auvorechnungsimport_is_info_line($line)) {
+		return 0;
+	}
 	$labelKey = auvorechnungsimport_normalize_line_label($line['label'] ?? '');
 	if ($fkSoc <= 0 || $labelKey === '') {
 		return 0;

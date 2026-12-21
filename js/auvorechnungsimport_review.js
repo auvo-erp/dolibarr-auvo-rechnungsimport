@@ -1139,6 +1139,8 @@
 			var vatInput = row.querySelector(".auvorechnungsimport-line-vat");
 			var labelInput = row.querySelector("input[name^=line_label_]");
 			if (!qtyInput || !priceInput || !vatInput || !labelInput) return;
+			// Quantity 0 is valid (usage-based item); only an empty or non-numeric quantity is missing. Mirrors
+			// AuvoRechnungsimportInvoiceValidationService::validateLines().
 			var qty = parseAmount(qtyInput.value);
 			var unit = parseAmount(priceInput.value);
 			var vat = parseAmount(vatInput.value);
@@ -1155,19 +1157,19 @@
 			}
 			if (reasonMissing) { missing.push(fieldLabels.reason + " (" + fieldLabels.line + " " + lineNumber + ")"); valid = false; }
 			markRequiredCell(labelInput, mode !== "skip" && !labelInput.value.trim(), mode !== "skip");
-			markRequiredCell(qtyInput, mode !== "skip" && (!qtyInput.value.trim() || qty === null || qty === 0), mode !== "skip");
+			markRequiredCell(qtyInput, mode !== "skip" && (!qtyInput.value.trim() || qty === null), mode !== "skip");
 			markRequiredCell(priceInput, mode !== "skip" && (!priceInput.value.trim() || unit === null), mode !== "skip");
 			markRequiredCell(vatInput, mode !== "skip" && (!vatInput.value.trim() || vat === null || vat < 0 || vat > 100), mode !== "skip");
 			markRequiredCell(row.querySelector(".auvorechnungsimport-product-picker"), mode === "book" && (!product || parseInt(product.value, 10) <= 0) && !(variant && variant.checked), mode === "book");
 			if (mode !== "skip") {
 				if (vat !== null && vat > 0) hasPositiveVat = true;
 				if (!labelInput.value.trim()) missing.push(fieldLabels.description + " (" + fieldLabels.line + " " + lineNumber + ")");
-				if (!qtyInput.value.trim() || qty === null || qty === 0) missing.push(fieldLabels.quantity + " (" + fieldLabels.line + " " + lineNumber + ")");
+				if (!qtyInput.value.trim() || qty === null) missing.push(fieldLabels.quantity + " (" + fieldLabels.line + " " + lineNumber + ")");
 				if (!priceInput.value.trim() || unit === null) missing.push(fieldLabels.price + " (" + fieldLabels.line + " " + lineNumber + ")");
 				if (!vatInput.value.trim() || vat === null || vat < 0 || vat > 100) missing.push(fieldLabels.vat + " (" + fieldLabels.line + " " + lineNumber + ")");
 				if (mode === "book" && (!product || parseInt(product.value, 10) <= 0) && !(variant && variant.checked)) missing.push(fieldLabels.product + " (" + fieldLabels.line + " " + lineNumber + ")");
 			}
-			if (mode !== "skip" && (!labelInput.value.trim() || !qtyInput.value.trim() || qty === 0 || !priceInput.value.trim() || !vatInput.value.trim())) valid = false;
+			if (mode !== "skip" && (!labelInput.value.trim() || !qtyInput.value.trim() || !priceInput.value.trim() || !vatInput.value.trim())) valid = false;
 			if (mode === "book" && (!product || parseInt(product.value, 10) <= 0) && !(variant && variant.checked)) valid = false;
 			if (mode !== "skip" && (qty === null || unit === null || vat === null || vat < 0 || vat > 100)) valid = false;
 			// A new article needs its reference, and its purchase account when the setting says so: yellow frame and an entry
