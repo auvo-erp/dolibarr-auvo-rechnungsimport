@@ -112,6 +112,7 @@ if ($action == 'update') {
 	dolibarr_set_const($db, 'AUVORECHNUNGSIMPORT_CUSTOMER_NO_TARGET', auvorechnungsimport_customer_no_target(GETPOST('AUVORECHNUNGSIMPORT_CUSTOMER_NO_TARGET', 'aZ09')), 'chaine', 0, '', $conf->entity);
 	dolibarr_set_const($db, 'AUVORECHNUNGSIMPORT_NEW_PRODUCT_TYPE', auvorechnungsimport_new_product_type_mode(GETPOST('AUVORECHNUNGSIMPORT_NEW_PRODUCT_TYPE', 'aZ09')), 'chaine', 0, '', $conf->entity);
 	dolibarr_set_const($db, 'AUVORECHNUNGSIMPORT_NEW_PRODUCT_REF_REQUIRED', GETPOSTINT('AUVORECHNUNGSIMPORT_NEW_PRODUCT_REF_REQUIRED') ? 1 : 0, 'chaine', 0, '', $conf->entity);
+	dolibarr_set_const($db, 'AUVORECHNUNGSIMPORT_NEW_PRODUCT_REF_MODE', auvorechnungsimport_new_product_ref_mode(GETPOST('AUVORECHNUNGSIMPORT_NEW_PRODUCT_REF_MODE', 'aZ09')), 'chaine', 0, '', $conf->entity);
 	dolibarr_set_const($db, 'AUVORECHNUNGSIMPORT_LEFT_OUT_REASON', AuvoRechnungsimportLeftOutLinesService::reasonMode(GETPOST('AUVORECHNUNGSIMPORT_LEFT_OUT_REASON', 'aZ09')), 'chaine', 0, '', $conf->entity);
 	dolibarr_set_const($db, 'AUVORECHNUNGSIMPORT_NEW_PRODUCT_BUY_ACCOUNT', auvorechnungsimport_buy_account_mode(GETPOST('AUVORECHNUNGSIMPORT_NEW_PRODUCT_BUY_ACCOUNT', 'aZ09')), 'chaine', 0, '', $conf->entity);
 	setEventMessages($langs->trans('SetupSaved'), null, 'mesgs');
@@ -288,6 +289,15 @@ print '</td></tr>';
 
 print '<tr class="oddeven"><td>'.$langs->trans('AuvoRechnungsimportNewProductRefRequired').'<br><span class="opacitymedium small">'.$langs->trans('AuvoRechnungsimportNewProductRefRequiredHelp').'</span></td><td>';
 print '<input type="checkbox" name="AUVORECHNUNGSIMPORT_NEW_PRODUCT_REF_REQUIRED" value="1"'.(auvorechnungsimport_new_product_ref_required_setting() ? ' checked' : '').'>';
+print '</td></tr>';
+
+print '<tr class="oddeven"><td>'.$langs->trans('AuvoRechnungsimportNewProductRefMode').'<br><span class="opacitymedium small">'.$langs->trans('AuvoRechnungsimportNewProductRefModeHelp').'</span></td><td>';
+print '<select name="AUVORECHNUNGSIMPORT_NEW_PRODUCT_REF_MODE" class="flat minwidth200">';
+$refModeSetting = auvorechnungsimport_new_product_ref_mode_setting();
+foreach (array('supplier' => 'AuvoRechnungsimportNewProductRefModeSupplier', 'scheme_one' => 'AuvoRechnungsimportNewProductRefModeSchemeOne', 'scheme_split' => 'AuvoRechnungsimportNewProductRefModeSchemeSplit') as $refModeValue => $refModeLabel) {
+	print '<option value="'.$refModeValue.'"'.($refModeSetting === $refModeValue ? ' selected' : '').'>'.dol_escape_htmltag($langs->trans($refModeLabel)).'</option>';
+}
+print '</select>';
 print '</td></tr>';
 
 $buyAccountSetting = auvorechnungsimport_buy_account_setting();

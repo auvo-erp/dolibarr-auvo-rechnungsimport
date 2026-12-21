@@ -87,6 +87,51 @@ function auvorechnungsimport_new_product_ref_missing($required, $createsProduct,
 }
 
 /**
+ * The key under which the references of new articles are compared: two lines of one invoice that ask for the same new
+ * reference are one article (Dolibarr compares references case-insensitively and without the surrounding blanks).
+ *
+ * @param string $ref What was entered
+ * @return string Empty if no reference was entered
+ */
+function auvorechnungsimport_new_product_ref_key($ref)
+{
+	return mb_strtolower(trim((string) $ref), 'UTF-8');
+}
+
+/**
+ * The mode of the setting AUVORECHNUNGSIMPORT_NEW_PRODUCT_REF_MODE, anything else is the default.
+ *
+ * @param string $mode Mode as entered
+ * @return string 'supplier', 'scheme_one' or 'scheme_split'
+ */
+function auvorechnungsimport_new_product_ref_mode($mode)
+{
+	$mode = strtolower(trim((string) $mode));
+	return in_array($mode, array('supplier', 'scheme_one', 'scheme_split'), true) ? $mode : 'supplier';
+}
+
+/**
+ * Which lines of one invoice are one new article, by the setting AUVORECHNUNGSIMPORT_NEW_PRODUCT_REF_MODE: lines with the
+ * same key are one article. Mirrored in js/auvorechnungsimport_review.js (articleKey()).
+ *
+ * @param string $mode 'supplier', 'scheme_one' or 'scheme_split'
+ * @param string $supplierRef Supplier article number of the line
+ * @param string $label Description of the line
+ * @return string Empty if the line is not grouped with others
+ */
+function auvorechnungsimport_new_product_group_key($mode, $supplierRef, $label)
+{
+	$key = auvorechnungsimport_new_product_ref_key($supplierRef);
+	if ($key === '') {
+		return '';
+	}
+	if ($mode === 'scheme_split') {
+		$key .= "\n".mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', (string) $label)), 'UTF-8');
+	}
+	return $key;
+}
+
+/**
  * Whether the label (Bezeichnung) of a new article is missing. Dolibarr always requires a label for an article, so it is
  * required whenever a line creates one.
  *

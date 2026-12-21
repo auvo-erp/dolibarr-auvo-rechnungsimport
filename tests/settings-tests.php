@@ -94,6 +94,7 @@ foreach ($all[1] as $name) {
 check(auvorechnungsimport_validate_button_shown() === true, 'the validate button is shown by default');
 check(auvorechnungsimport_draft_total_mismatch_allowed() === false, 'a draft with a differing total is refused by default');
 check(auvorechnungsimport_hashcheck_imports_enabled() === true && auvorechnungsimport_hashcheck_ecm_enabled() === true, 'both file hash checks are on by default');
+check(auvorechnungsimport_new_product_ref_mode_setting() === 'supplier', 'the supplier article number is suggested as the new reference by default');
 check(auvorechnungsimport_new_product_ref_required_setting() === false, 'the reference of a new article is not required by default');
 check(auvorechnungsimport_setting_text('AUVORECHNUNGSIMPORT_CUSTOMER_NO_TARGET') === 'extrafield', 'the customer number goes into the extrafield by default');
 check(auvorechnungsimport_setting_text('AUVORECHNUNGSIMPORT_LEFT_OUT_REASON') === 'optional', 'the reason for a left-out line is optional by default');

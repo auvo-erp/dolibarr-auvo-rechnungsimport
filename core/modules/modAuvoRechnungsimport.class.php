@@ -73,6 +73,7 @@ class modAuvoRechnungsimport extends DolibarrModules
 			array('AUVORECHNUNGSIMPORT_REMINDER_EMAIL', 'chaine', '', 'Empfaenger der Erinnerungs-Mail zu offenen Importen (leer = keine Mail)', 1, 'current', 0),
 			array('AUVORECHNUNGSIMPORT_REMINDER_PERIOD_DAYS', 'int', '2', 'Tage bis zur ersten Erinnerung; danach doppelt, vierfach usw.', 1, 'current', 0),
 			array('AUVORECHNUNGSIMPORT_NEW_PRODUCT_TYPE', 'chaine', 'auto', 'Vorgewaehlter Typ eines neuen Artikels aus einer Position: auto (Standard: Dienstleistung bei Zeiteinheiten), product oder service', 1, 'current', 0),
+			array('AUVORECHNUNGSIMPORT_NEW_PRODUCT_REF_MODE', 'chaine', 'supplier', 'Referenz eines neuen Artikels: supplier (Lieferantennummer), scheme_one (eigenes Schema, ein Artikel), scheme_split (eigenes Schema, getrennt bei anderer Beschreibung)', 1, 'current', 0),
 			array('AUVORECHNUNGSIMPORT_NEW_PRODUCT_REF_REQUIRED', 'int', '0', 'Referenz eines neuen Artikels aus einer Position ist Pflicht (sonst vergibt Dolibarr sie nach der Nummerierungsmaske)', 1, 'current', 0),
 			array('AUVORECHNUNGSIMPORT_NEW_PRODUCT_BUY_ACCOUNT', 'chaine', 'hide', 'Buchungskonto (Einkauf) beim Anlegen eines neuen Artikels aus einer Position: hide (Standard), show oder required', 1, 'current', 0),
 			array('AUVORECHNUNGSIMPORT_LEFT_OUT_REASON', 'chaine', 'optional', 'Grund beim Weglassen oder Loeschen einer Position: optional (Standard), required (Pflicht) oder off', 1, 'current', 0),

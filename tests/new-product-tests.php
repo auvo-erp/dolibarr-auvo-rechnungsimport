@@ -57,6 +57,15 @@ check(auvorechnungsimport_buy_account_value('hide', '606400') === '', 'hide stor
 check(strlen(auvorechnungsimport_buy_account_value('show', str_repeat('1', 50))) === 32, 'the value is cut to the database length');
 
 // Reference: only an entry when required (setting, or numbering cannot assign one).
+// Two lines of one invoice asking for the same new reference are one article: compared without case and blanks.
+check(auvorechnungsimport_new_product_ref_key(' ROBOT_1416_RECURRING ') === auvorechnungsimport_new_product_ref_key('robot_1416_recurring'), 'the same reference in another case and with blanks is the same key');
+check(auvorechnungsimport_new_product_ref_key('ÄB-1') === auvorechnungsimport_new_product_ref_key('äb-1'), 'umlauts are compared without case');
+check(auvorechnungsimport_new_product_ref_key('A-1') !== auvorechnungsimport_new_product_ref_key('A-2') && auvorechnungsimport_new_product_ref_key('  ') === '', 'different references differ, a blank one has no key');
+check(auvorechnungsimport_new_product_ref_mode('SCHEME_ONE ') === 'scheme_one' && auvorechnungsimport_new_product_ref_mode('x') === 'supplier', 'the reference mode is normalised');
+check(auvorechnungsimport_new_product_group_key('supplier', 'A-1', 'x') === auvorechnungsimport_new_product_group_key('supplier', ' a-1 ', 'y'), 'supplier mode: same number is one article whatever the description');
+check(auvorechnungsimport_new_product_group_key('scheme_split', 'A-1', 'SSD  Server A') === auvorechnungsimport_new_product_group_key('scheme_split', 'a-1', 'ssd server a'), 'split mode: same number and description is one article');
+check(auvorechnungsimport_new_product_group_key('scheme_split', 'A-1', 'SSD Server A') !== auvorechnungsimport_new_product_group_key('scheme_split', 'A-1', 'SSD Server B'), 'split mode: another description is another article');
+check(auvorechnungsimport_new_product_group_key('scheme_one', '', 'x') === '', 'a line without supplier number is not grouped');
 check(auvorechnungsimport_new_product_ref_missing(true, true, ''), 'a required reference must be filled');
 check(auvorechnungsimport_new_product_ref_missing(true, true, '  '), 'blanks only count as empty');
 check(!auvorechnungsimport_new_product_ref_missing(true, true, 'ART-1'), 'a filled reference is not missing');
