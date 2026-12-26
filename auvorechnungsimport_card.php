@@ -927,7 +927,7 @@ if ($action === 'giveback' && $isReceipt) {
 }
 $canForward = auvorechnungsimport_expense_enabled() && $user->hasRight('auvorechnungsimport', 'imports', 'write')
 	&& (int) $object->fk_facture_fourn <= 0 && AuvoRechnungsimportImportStatusRules::allows('forward', (int) $object->status);
-$canGiveBack = $isReceipt && AuvoRechnungsimportExpenseForwardService::giveBackRefusal(auvorechnungsimport_expense_enabled(), $user->hasRight('auvorechnungsimport', 'imports', 'write'),
+$canGiveBack = $isReceipt && AuvoRechnungsimportExpenseForwardService::giveBackRefusal(auvorechnungsimport_expense_enabled(), (bool) $user->hasRight('auvorechnungsimport', 'imports', 'write'),
 	$receiptOwnerId > 0 && $receiptOwnerId === (int) $user->id, AUVORECHNUNGSIMPORT_DOC_TYPE_EXPENSE, (int) $object->status, (int) $object->fk_facture_fourn) === '';
 
 $viewSupplier = auvorechnungsimport_supplier_details_from_fields($extracted);
