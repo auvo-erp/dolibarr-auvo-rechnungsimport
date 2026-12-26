@@ -45,6 +45,10 @@ function auvorechnungsimport_mail_header_addresses($headers, $field)
 	foreach ($matches[1] as $value) {
 		// Quoted display names may hold commas or "@": drop them before looking for addresses.
 		$value = preg_replace('/"(?:[^"\\\\]|\\\\.)*"/', '', $value);
+		// Comments in parentheses are no recipients: "alex@firma.de (office@firma.de)".
+		do {
+			$value = preg_replace('/\\((?:[^()\\\\]|\\\\.)*\\)/', '', (string) $value, -1, $removed);
+		} while ($removed);
 		if (!preg_match_all('/[A-Z0-9._%+\'-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i', (string) $value, $found)) continue;
 		foreach ($found[0] as $address) $addresses[] = strtolower($address);
 	}
@@ -80,7 +84,26 @@ function auvorechnungsimport_mail_address_variants($address)
 }
 
 /**
- * The employee a mail belongs to, 0 for none (see the rule above).
+ * Public mail providers: an address there says nothing about a company, so the "same domain" rule does not apply to them.
+ *
+ * @return string[]
+ */
+function auvorechnungsimport_public_mail_domains()
+{
+	static $domains = array('gmail.com', 'googlemail.com', 'outlook.com', 'hotmail.com', 'live.com', 'yahoo.com', 'icloud.com', 'gmx.de', 'gmx.net', 'web.de', 't-online.de', 'freenet.de', 'proton.me', 'protonmail.com');
+	return $domains;
+}
+
+/** Domain of a lower case address (the part after the last @), '' for none. */
+function auvorechnungsimport_mail_domain($address)
+{
+	$at = strrchr((string) $address, '@');
+	return $at === false ? '' : substr($at, 1);
+}
+
+/**
+ * The employee a mail belongs to, 0 for none (see the rule above). Also 0 when To holds another recipient of the employee's
+ * domain: such a mail is probably not private.
  *
  * @param string   $headers Raw mail headers
  * @param callable $lookup  function (string $address): array<int,int> ids of active users with that email who may have
@@ -90,18 +113,91 @@ function auvorechnungsimport_mail_address_variants($address)
  */
 function auvorechnungsimport_mail_receipt_owner($headers, callable $lookup, $bySender = false)
 {
-	$steps = array(auvorechnungsimport_mail_header_addresses($headers, 'To'));
-	if ($bySender) $steps[] = auvorechnungsimport_mail_header_addresses($headers, 'From');
-	foreach ($steps as $addresses) {
-		$owners = array();
+	$steps = array('To' => auvorechnungsimport_mail_header_addresses($headers, 'To'));
+	if ($bySender) $steps['From'] = auvorechnungsimport_mail_header_addresses($headers, 'From');
+	foreach ($steps as $field => $addresses) {
+		$owners = array();     // user id => true
+		$ownAddress = array(); // address => true, for every address that belongs to an employee
 		foreach ($addresses as $address) {
 			foreach (auvorechnungsimport_mail_address_variants($address) as $variant) {
 				foreach ((array) $lookup($variant) as $userId) {
-					if ((int) $userId > 0) $owners[(int) $userId] = true;
+					if ((int) $userId > 0) {
+						$owners[(int) $userId] = true;
+						$ownAddress[$address] = true;
+					}
 				}
 			}
 		}
-		if (count($owners) === 1) return (int) array_key_first($owners);
+		if (count($owners) !== 1) continue;
+		if ($field === 'To') {
+			// Another recipient from the company of the employee means the mail is probably not private (it goes to
+			// accounting, not to "my receipts"). Recipients of other domains and of public mail providers do not matter.
+			$ownDomains = array_map('auvorechnungsimport_mail_domain', array_keys($ownAddress));
+			foreach ($addresses as $address) {
+				$domain = auvorechnungsimport_mail_domain($address);
+				if (!isset($ownAddress[$address]) && in_array($domain, $ownDomains, true) && !in_array($domain, auvorechnungsimport_public_mail_domains(), true)) return 0;
+			}
+		}
+		return (int) array_key_first($owners);
 	}
 	return 0;
+}
+
+/** Name of the user parameter (llx_user_param) that holds an employee's choice not to get receipts by email. */
+if (!defined('AUVORECHNUNGSIMPORT_MAIL_OPT_OUT_PARAM')) define('AUVORECHNUNGSIMPORT_MAIL_OPT_OUT_PARAM', 'AUVORECHNUNGSIMPORT_MAIL_RECEIPTS_OFF');
+
+/**
+ * Whether an employee has opted out of receipts by email (#49). The stored value is the time of the acknowledgement of the duty
+ * to upload receipts (UTC), so it can be shown later; an empty value means "on". It reads the table directly (not
+ * $user->conf): the collector asks for the employee a mail belongs to, not for the logged in user, and a User object per mail
+ * would cost more than this one query.
+ *
+ * @param DoliDB $db
+ * @param int    $userId Employee (Dolibarr user)
+ * @param int    $entity Entity of the user parameter
+ * @return bool|null null when the choice could not be read (a database error): the caller must not guess
+ */
+function auvorechnungsimport_user_mail_opt_out($db, $userId, $entity)
+{
+	if ((int) $userId <= 0) return false;
+	$resql = $db->query("SELECT value FROM ".MAIN_DB_PREFIX."user_param WHERE fk_user = ".((int) $userId)." AND entity = ".((int) $entity)
+		." AND param = '".$db->escape(AUVORECHNUNGSIMPORT_MAIL_OPT_OUT_PARAM)."'");
+	if (!$resql) return null;
+	$obj = $db->fetch_object($resql);
+	return $obj && trim((string) $obj->value) !== '';
+}
+
+/**
+ * Whether a mail is not imported because the employee it is addressed to (To, never the sender) has opted out. The sender
+ * fallback of auvorechnungsimport_mail_receipt_owner() is left out on purpose: an employee who sends something to the collector
+ * themselves wants it imported.
+ *
+ * @param string   $headers Raw mail headers
+ * @param callable $lookup  see auvorechnungsimport_mail_receipt_owner()
+ * @param callable $optOut  function (int $userId): ?bool the choice of the employee, null when it could not be read
+ * @return bool|null null when the choice could not be read
+ */
+function auvorechnungsimport_mail_opted_out($headers, callable $lookup, callable $optOut)
+{
+	$owner = auvorechnungsimport_mail_receipt_owner($headers, $lookup, false);
+	if ($owner <= 0) return false;
+	return $optOut($owner);
+}
+
+/**
+ * Save an employee's choice (the own receipts page) with Dolibarr's own helper for user parameters. The value is the time of
+ * the acknowledgement of the duty to upload (UTC); switching it off removes the parameter. An empty value always means "on".
+ *
+ * @param DoliDB $db
+ * @param Conf   $conf
+ * @param User   $user   The employee (also the one who is logged in: the page only changes the own choice)
+ * @param bool   $optOut True: no receipts by email
+ * @return bool
+ */
+function auvorechnungsimport_set_user_mail_opt_out($db, $conf, $user, $optOut)
+{
+	if ((int) $user->id <= 0) return false;
+	// Not part of main.inc.php; the tests define their own stub.
+	if (!function_exists('dol_set_user_param')) require_once DOL_DOCUMENT_ROOT.'/core/lib/functions2.lib.php';
+	return dol_set_user_param($db, $conf, $user, array(AUVORECHNUNGSIMPORT_MAIL_OPT_OUT_PARAM => $optOut ? gmdate('Y-m-d H:i:s') : '')) > 0;
 }

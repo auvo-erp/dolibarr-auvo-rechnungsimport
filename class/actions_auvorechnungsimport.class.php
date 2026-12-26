@@ -80,6 +80,36 @@ class ActionsAuvoRechnungsimport extends CommonHookActions
 			$headerPattern = '/^'.preg_quote($spamHeaderName, '/').':\\s*'.preg_quote($spamHeaderValue, '/').'\\s*$/im';
 			$spamFlagged = (bool) preg_match($headerPattern, (string) $parameters['header']);
 		}
+		// An employee who opted out gets no receipts by email: a mail addressed to them (To) is not imported, the collector then
+		// handles it like any other mail (for example moves it to its target folder). Only a count is logged, no names (#49).
+		// Decided before the attachments are read. If the choice cannot be read the mail stays for the next run.
+		// Also for a spam-flagged mail: an opted-out employee's mail does not land in the spam review either.
+		$employeeMail = auvorechnungsimport_expense_enabled() && !empty($parameters['header']) && auvorechnungsimport_has_doc_type_column($this->db);
+		// The user lookup per address is kept for this mail: the opt-out check and the owner lookup below ask the same addresses.
+		// A lookup the database could not answer is not "no employee": the mail then stays for the next run (privacy).
+		$usersByAddress = array();
+		$lookupFailed = false;
+		$lookup = function ($address) use (&$usersByAddress, &$lookupFailed) {
+			if (!isset($usersByAddress[$address])) {
+				$found = auvorechnungsimport_expense_users_by_email($this->db, $address);
+				if ($found === null) $lookupFailed = true;
+				$usersByAddress[$address] = $found ?? array();
+			}
+			return $usersByAddress[$address];
+		};
+		if ($employeeMail) {
+			$optedOut = auvorechnungsimport_mail_opted_out((string) $parameters['header'], $lookup, fn ($userId) => auvorechnungsimport_user_mail_opt_out($this->db, $userId, (int) $conf->entity));
+			if ($optedOut === null || $lookupFailed) {
+				return $this->failEmailCollectorImport($langs->trans('AuvoRechnungsimportMailPrefReadFailed'));
+			}
+			if ($optedOut) {
+				if ($attachments) $this->appendEmailCollectorLog($object, $langs->trans('AuvoRechnungsimportEmailOptedOut', count($attachments)));
+				dol_syslog('AuVo Rechnungsimport Email Collector: mail not imported, the employee opted out of receipts by email ('.count($attachments).' attachment(s))', LOG_INFO);
+				return 1;
+			}
+		}
+		// Trace ID of every import of this mail: its Message-ID, to find the import from the mail server's message trace.
+		$traceId = auvorechnungsimport_trace_id_clean(auvorechnungsimport_mail_message_id((string) ($parameters['header'] ?? '')));
 		$files = array();
 		$readErrors = array();
 		$skippedExtensions = array();
@@ -141,13 +171,21 @@ class ActionsAuvoRechnungsimport extends CommonHookActions
 
 		// A mail to or from an employee (To; the sender only with the setting; Cc never): their expense receipt in "My receipts" (#29).
 		$receiptOwnerId = 0;
-		if (!$spamFlagged && auvorechnungsimport_expense_enabled() && !empty($parameters['header']) && auvorechnungsimport_has_doc_type_column($this->db)) {
-			$receiptOwnerId = auvorechnungsimport_mail_receipt_owner((string) $parameters['header'], fn ($address) => auvorechnungsimport_expense_users_by_email($this->db, $address), auvorechnungsimport_expense_mail_by_sender());
+		if ($employeeMail && !$spamFlagged) {
+			// The same mail again (its Message-ID is already on an import, for example the message in the mailbox of a second
+			// recipient) was not meant for one person alone: it is not assigned to "My receipts" but stays an invoice for
+			// accounting (an identical file is marked as duplicate by its hash below). A failed lookup counts as a new mail.
+			$earlierImport = auvorechnungsimport_find_import_by_trace_id($this->db, $traceId);
+			if ($earlierImport) {
+				$this->appendEmailCollectorLog($object, $langs->trans('AuvoRechnungsimportEmailSameMessage', $earlierImport));
+				dol_syslog('AuVo Rechnungsimport Email Collector: the Message-ID is already on import '.$earlierImport.', not assigned to an employee', LOG_INFO);
+			}
+			$receiptOwnerId = $earlierImport ? 0 : auvorechnungsimport_mail_receipt_owner((string) $parameters['header'], $lookup, auvorechnungsimport_expense_mail_by_sender());
+			if ($lookupFailed) {
+				return $this->failEmailCollectorImport($langs->trans('AuvoRechnungsimportMailPrefReadFailed'));
+			}
 		}
 		$receiptFiles = 0;
-		// Trace ID of every import of this mail: its Message-ID, to find the import from the mail server's message trace.
-		$traceId = auvorechnungsimport_trace_id_clean(auvorechnungsimport_mail_message_id((string) ($parameters['header'] ?? '')));
-
 		$writtenFiles = array();
 		$queuedFiles = 0;
 		$duplicateFiles = 0;

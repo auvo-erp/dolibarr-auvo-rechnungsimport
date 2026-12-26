@@ -70,6 +70,168 @@ check(auvorechnungsimport_trace_id_clean("  <abc@x.de>\r\n") === '<abc@x.de>', '
 check(mb_strlen(auvorechnungsimport_trace_id_clean('<'.str_repeat('a', 400).'@x.de>')) === 255, 'longer than 255 is cut');
 check(auvorechnungsimport_trace_id_search('<abc@x.de>') === 'abc@x.de' && auvorechnungsimport_trace_id_search('abc@x.de') === 'abc@x.de', 'search with or without brackets');
 
+// Opt-out of receipts by email (#49): stored as a user parameter, read and written with plain SQL.
+define('MAIN_DB_PREFIX', 'llx_');
+class OptOutDb
+{
+	public $queries = array();
+	public $params = array(); // "user:entity" => value
+	public $failOn = '';
+	public function escape($text)
+	{
+		return addslashes($text);
+	}
+	public function begin()
+	{
+		$this->queries[] = 'BEGIN';
+	}
+	public function commit()
+	{
+		$this->queries[] = 'COMMIT';
+	}
+	public function rollback()
+	{
+		$this->queries[] = 'ROLLBACK';
+	}
+	public function query($sql)
+	{
+		$this->queries[] = $sql;
+		if ($this->failOn !== '' && strpos($sql, $this->failOn) === 0) return false;
+		if (preg_match('/^SELECT value .*fk_user = (\d+) AND entity = (\d+) AND param = \'AUVORECHNUNGSIMPORT_MAIL_RECEIPTS_OFF\'/', $sql, $m)) {
+			$key = $m[1].':'.$m[2];
+			return (object) array('rows' => isset($this->params[$key]) ? array((object) array('value' => $this->params[$key])) : array());
+		}
+		if (preg_match('/^DELETE .*fk_user = (\d+) AND entity = (\d+) AND param = \'AUVORECHNUNGSIMPORT_MAIL_RECEIPTS_OFF\'/', $sql, $m)) {
+			unset($this->params[$m[1].':'.$m[2]]);
+			return true;
+		}
+		if (preg_match('/^INSERT INTO llx_user_param .*VALUES \((\d+), (\d+), \'AUVORECHNUNGSIMPORT_MAIL_RECEIPTS_OFF\', \'(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\'\)/', $sql, $m)) {
+			$this->params[$m[1].':'.$m[2]] = $m[3];
+			return true;
+		}
+		return true;
+	}
+	public function fetch_object($resql)
+	{
+		return array_shift($resql->rows);
+	}
+}
+// Dolibarr's dol_set_user_param(), reduced to what the module relies on: an empty value removes the parameter.
+$GLOBALS['optOutDb'] = null;
+$GLOBALS['optOutFail'] = false;
+function dol_set_user_param($db, $conf, &$user, $tab, $entity = -1)
+{
+	if ($GLOBALS['optOutFail']) return -1;
+	$key = (int) $user->id.':'.($entity == -1 ? (int) $conf->entity : (int) $entity);
+	foreach ($tab as $name => $value) {
+		if ($name !== AUVORECHNUNGSIMPORT_MAIL_OPT_OUT_PARAM) return -1;
+		if ($value) $db->params[$key] = $value;
+		else unset($db->params[$key]);
+	}
+	return 1;
+}
+$conf = (object) array('entity' => 1);
+$u11 = (object) array('id' => 11);
+$u0 = (object) array('id' => 0);
+$odb = new OptOutDb();
+check(auvorechnungsimport_user_mail_opt_out($odb, 11, 1) === false, 'opt-out: nothing stored means receipts by email are on');
+check(auvorechnungsimport_set_user_mail_opt_out($odb, $conf, $u11, true) === true, 'opt-out: switching it on is saved');
+check(auvorechnungsimport_user_mail_opt_out($odb, 11, 1) === true, 'opt-out: the stored choice is read');
+check(auvorechnungsimport_user_mail_opt_out($odb, 14, 1) === false, 'opt-out: another employee is not affected');
+check(auvorechnungsimport_user_mail_opt_out($odb, 11, 2) === false, 'opt-out: another entity is not affected');
+check(preg_match('/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/', $odb->params['11:1']) === 1, 'opt-out: the acknowledgement time is stored with the choice');
+check(auvorechnungsimport_set_user_mail_opt_out($odb, $conf, $u11, true) === true && count($odb->params) === 1, 'opt-out: saving twice keeps one row');
+check(auvorechnungsimport_set_user_mail_opt_out($odb, $conf, $u11, false) === true && auvorechnungsimport_user_mail_opt_out($odb, 11, 1) === false, 'opt-out: switching it off removes the choice');
+check(auvorechnungsimport_set_user_mail_opt_out($odb, $conf, $u0, true) === false, 'opt-out: no user, no choice');
+$GLOBALS['optOutFail'] = true;
+check(auvorechnungsimport_set_user_mail_opt_out($odb, $conf, $u11, true) === false, 'opt-out: a failed save is reported');
+$GLOBALS['optOutFail'] = false;
+$odb = new OptOutDb();
+$odb->params['11:1'] = '';
+check(auvorechnungsimport_user_mail_opt_out($odb, 11, 1) === false, 'opt-out: an empty value is not an opt-out');
+$odb = new OptOutDb();
+$odb->failOn = 'SELECT';
+check(auvorechnungsimport_user_mail_opt_out($odb, 11, 1) === null, 'opt-out: a failed read is unknown (null), not "not opted out"');
+
+// The decision for a mail: the employee in To decides, never the sender, and an unknown choice stays unknown.
+$optedOut = array(11 => true, 14 => false);
+$optOut = function ($userId) use ($optedOut) {
+	return $optedOut[$userId] ?? false;
+};
+check(auvorechnungsimport_mail_opted_out("To: volker@club.de\r\nFrom: x@y.de", $lookup, $optOut) === true, 'mail: addressed to an employee who opted out is not imported');
+check(auvorechnungsimport_mail_opted_out("To: thomas@club.de\r\nFrom: x@y.de", $lookup, $optOut) === false, 'mail: addressed to an employee who did not opt out is imported');
+check(auvorechnungsimport_mail_opted_out("To: info@club.de\r\nFrom: volker@club.de", $lookup, $optOut) === false, 'mail: sent by an employee who opted out, to nobody of them, is imported (the sender is not the addressee)');
+check(auvorechnungsimport_mail_opted_out("To: twice@club.de", $lookup, $optOut) === false, 'mail: two employees in To, no owner, nothing skipped');
+check(auvorechnungsimport_mail_receipt_owner("To: volker@club.de, info@club.de", $lookup) === 0, 'owner: a colleague of the same domain in To means no owner (goes to accounting)');
+check(auvorechnungsimport_mail_header_addresses("To: Alex <alex@firma.de> (office@firma.de)", 'To') === array('alex@firma.de'), 'header: an address in a comment is no recipient');
+check(auvorechnungsimport_mail_opted_out("To: Alex <volker@club.de> (info@club.de)", $lookup, $optOut) === true, 'mail: a comment with a colleague address does not undo the opt-out');
+check(auvorechnungsimport_mail_receipt_owner("To: nina@gmail.com, friend@gmail.com", function ($a) { return $a === 'nina@gmail.com' ? array(21) : array(); }) === 21, 'owner: another recipient at a public mail provider is no colleague');
+check(auvorechnungsimport_mail_receipt_owner("To: volker@club.de, rechnung@lieferant.de", $lookup) === 11, 'owner: a recipient of another domain does not matter');
+check(auvorechnungsimport_mail_receipt_owner("To: volker@club.de, volker+x@club.de", $lookup) === 11, 'owner: the employee twice is still alone');
+check(auvorechnungsimport_mail_opted_out("To: volker@club.de, info@club.de", $lookup, $optOut) === false, 'mail: a colleague of the same domain in To means probably not private, imported');
+check(auvorechnungsimport_mail_opted_out("To: volker@club.de, rechnung@lieferant.de", $lookup, $optOut) === true, 'mail: another recipient of a different domain does not stop the opt-out');
+check(auvorechnungsimport_mail_opted_out("To: volker+belege@club.de, volker@club.de", $lookup, $optOut) === true, 'mail: the same employee twice (plus address) is still alone');
+check(auvorechnungsimport_mail_opted_out("To: volker@club.de", $lookup, function ($userId) { return null; }) === null, 'mail: an unreadable choice is passed on as unknown');
+check(auvorechnungsimport_mail_opted_out("To: info@club.de", $lookup, function ($userId) { return null; }) === false, 'mail: the choice is only read when a mail belongs to an employee');
+
+// Same mail again (Message-ID already on an import).
+function getEntity($element)
+{
+	return '1';
+}
+class TraceDb
+{
+	public $rows = array();
+	public $fail = false;
+	public $sql = '';
+	public $columns = array('rowid', 'trace_id');
+	public function DDLDescTable($table)
+	{
+		$rows = array();
+		foreach ($this->columns as $c) $rows[] = (object) array('Field' => $c);
+		return (object) array('rows' => $rows);
+	}
+	public function escape($text)
+	{
+		return addslashes($text);
+	}
+	public function plimit($n)
+	{
+		return ' LIMIT '.(int) $n;
+	}
+	public function query($sql)
+	{
+		$this->sql = $sql;
+		if ($this->fail) return false;
+		$hit = array();
+		foreach ($this->rows as $id => $trace) {
+			if (preg_match("/trace_id IN \\('([^']*)', '([^']*)'\\)/", $sql, $q) && in_array($trace, array($q[1], $q[2]), true)) $hit[] = (object) array('rowid' => $id);
+		}
+		return (object) array('rows' => $hit);
+	}
+	public function fetch_object($resql)
+	{
+		return array_shift($resql->rows) ?: false;
+	}
+}
+$tdb = new TraceDb();
+$tdb->rows = array(7 => '<same@x.de>');
+check(auvorechnungsimport_find_import_by_trace_id($tdb, '<same@x.de>') === 7, 'same mail: an import with this Message-ID is found');
+check(auvorechnungsimport_find_import_by_trace_id($tdb, 'same@x.de') === 7, 'same mail: found with or without angle brackets');
+check(auvorechnungsimport_find_import_by_trace_id($tdb, '<other@x.de>') === 0, 'same mail: another Message-ID is a new mail');
+check(auvorechnungsimport_find_import_by_trace_id($tdb, '') === 0 && strpos($tdb->sql, '<other@x.de>') !== false, 'same mail: no Message-ID, no lookup (a mail without one is always imported)');
+check(strpos($tdb->sql, 'entity IN (1)') !== false, 'same mail: only the current entity');
+$tdb->fail = true;
+check(auvorechnungsimport_find_import_by_trace_id($tdb, '<same@x.de>') === null, 'same mail: a failed lookup is null, the mail is imported as before');
+$tdb->fail = false;
+check(auvorechnungsimport_find_import_by_trace_id($tdb, '<'.str_repeat('a', 253)) === 0 && strpos($tdb->sql, "'<".str_repeat('a', 253)."'") !== false, 'same mail: the value cut at the column length is searched as it is stored');
+// The schema check caches the columns of a table per request: forget them to test a table without the column.
+$cache = new ReflectionProperty('AuvoRechnungsimportSchemaCheck', 'columns');
+$cache->setAccessible(true);
+$cache->setValue(null, array());
+$tdb->columns = array('rowid');
+check(auvorechnungsimport_find_import_by_trace_id($tdb, '<same@x.de>') === 0, 'same mail: without the trace_id column nothing is looked up');
+
 if ($failures) {
 	echo "mail-owner-tests: $failures of $checks checks FAILED\n";
 	exit(1);

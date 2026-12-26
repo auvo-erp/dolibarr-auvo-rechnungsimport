@@ -4,6 +4,17 @@ AuvoRechnungsimportTopMenu=Supplier invoice import
 ModuleAuvoRechnungsimportDesc=Upload supplier invoices: reads XRechnung (CII/UBL), Factur-X/ZUGFeRD or text/OCR from the PDF and matches the supplier automatically
 
 AuvoRechnungsimportUpload=Upload invoices (PDF, ZUGFeRD/Factur-X, XRechnung XML)
+AuvoRechnungsimportMailPrefTitle=Receipts by email
+AuvoRechnungsimportMailPrefHelp=Mails to your address (recipient in the To field) with receipts attached are taken over by the Email Collector as your receipts. If you do not want that, you can switch it off. Such mails are then not imported, including invoices from suppliers that are sent to you. If a colleague from your company domain is also in the To field, the mail is not seen as private and is imported. What you send to the collector yourself is still imported.
+AuvoRechnungsimportMailPrefOff=Do not import receipts by email
+AuvoRechnungsimportMailPrefAck=I am aware that it is my duty to upload business-relevant receipts myself here.
+AuvoRechnungsimportMailPrefAckMissing=To switch it off, please confirm that you have to upload business-relevant receipts yourself.
+AuvoRechnungsimportMailPrefSaved=The setting was saved.
+AuvoRechnungsimportMailPrefFailed=The setting could not be saved.
+AuvoRechnungsimportEmailSameMessage=This mail was already imported (import %s): it is not assigned to "My receipts" but stays an invoice for accounting.
+AuvoRechnungsimportMailPrefAdminNoGroup=As an administrator without the right "own receipts" from a group, mails are not taken over as your receipts; switching them off would have no effect.
+AuvoRechnungsimportEmailOptedOut=Mail not imported: the employee switched off receipts by email (%s file(s)).
+AuvoRechnungsimportMailPrefReadFailed=The "receipts by email" choice of an employee could not be read (database error). The mail stays for the next run.
 AuvoRechnungsimportUploadReceipts=Upload receipts (PDF, ZUGFeRD/Factur-X, XRechnung XML)
 AuvoRechnungsimportSource=Import source
 AuvoRechnungsimportTraceId=Tracking number (trace ID)

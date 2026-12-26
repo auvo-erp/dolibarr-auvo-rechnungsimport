@@ -190,7 +190,7 @@ function auvorechnungsimport_set_expense_owner($db, $importId, $userId)
  *
  * @param DoliDB $db
  * @param string $email
- * @return array<int,int> user ids
+ * @return array<int,int>|null user ids; null when the database could not answer (the caller must not take that for "no user")
  */
 function auvorechnungsimport_expense_users_by_email($db, $email)
 {
@@ -198,14 +198,21 @@ function auvorechnungsimport_expense_users_by_email($db, $email)
 	if ($email === '' || strpos($email, '@') === false) return array();
 	$resql = $db->query("SELECT rowid FROM ".MAIN_DB_PREFIX."user WHERE statut = 1 AND entity IN (0, ".getEntity('user').")"
 		." AND LOWER(email) = '".$db->escape(strtolower($email))."'");
+	if (!$resql) return null;
 	$ids = array();
-	while ($resql && ($obj = $db->fetch_object($resql))) {
+	while ($obj = $db->fetch_object($resql)) {
 		$candidate = new User($db);
-		if ($candidate->fetch((int) $obj->rowid) <= 0) continue;
+		$fetched = $candidate->fetch((int) $obj->rowid);
+		if ($fetched < 0) return null;
+		if ($fetched === 0) continue;
 		$candidate->loadRights('auvorechnungsimport');
 		if (!$candidate->hasRight('auvorechnungsimport', 'expense', 'own')) continue;
 		// Dolibarr gives admins every right of a module on activation: an admin counts only with the right from a group.
-		if (!empty($candidate->admin) && !auvorechnungsimport_user_has_group_expense_right($db, (int) $obj->rowid)) continue;
+		if (!empty($candidate->admin)) {
+			$groupRight = auvorechnungsimport_user_has_group_expense_right($db, (int) $obj->rowid);
+			if ($groupRight === null) return null;
+			if (!$groupRight) continue;
+		}
 		$ids[] = (int) $obj->rowid;
 	}
 	return $ids;
@@ -216,7 +223,7 @@ function auvorechnungsimport_expense_users_by_email($db, $email)
  *
  * @param DoliDB $db
  * @param int    $userId
- * @return bool
+ * @return bool|null null when the database could not answer
  */
 function auvorechnungsimport_user_has_group_expense_right($db, $userId)
 {
@@ -226,5 +233,6 @@ function auvorechnungsimport_user_has_group_expense_right($db, $userId)
 		." INNER JOIN ".MAIN_DB_PREFIX."rights_def as rd ON rd.id = ugr.fk_id"
 		." WHERE ugu.fk_user = ".((int) $userId)." AND rd.module = 'auvorechnungsimport' AND rd.perms = 'expense' AND rd.subperms = 'own'"
 		." AND rd.entity = ".((int) $conf->entity)." AND ugr.entity = ".((int) $conf->entity));
-	return $resql && $db->num_rows($resql) > 0;
+	if (!$resql) return null;
+	return $db->num_rows($resql) > 0;
 }
