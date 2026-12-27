@@ -194,7 +194,9 @@ class modAuvoRechnungsimport extends DolibarrModules
 				'prefix' => $leftmenu === 'auvorechnungsimport' ? img_picto('', $this->picto, 'class="pictofixedwidth valignmiddle"') : '',
 				'mainmenu' => 'auvorechnungsimport',
 				'leftmenu' => $leftmenu,
-				'url' => $url,
+				// The entries of the group carry the leftmenu of the group (like the Module Builder template): the group stays open.
+				// Dolibarr adds idmenu (the entry itself) to the address of every menu entry from the database.
+				'url' => $url.(strpos($url, '?') === false ? '?' : '&').'leftmenu=auvorechnungsimport',
 				'langs' => 'auvorechnungsimport@auvorechnungsimport',
 				'position' => $position,
 				'enabled' => "isModEnabled('auvorechnungsimport')",
@@ -211,7 +213,7 @@ class modAuvoRechnungsimport extends DolibarrModules
 			'prefix' => img_picto('', 'fa-receipt', 'class="pictofixedwidth valignmiddle"'),
 			'mainmenu' => 'auvorechnungsimport',
 			'leftmenu' => 'auvorechnungsimport_myreceipts',
-			'url' => $list.'?mode=expense',
+			'url' => $list.'?mode=expense&leftmenu=auvorechnungsimport_myreceipts',
 			'langs' => 'auvorechnungsimport@auvorechnungsimport',
 			'position' => 1120,
 			'enabled' => "isModEnabled('auvorechnungsimport') && getDolGlobalInt('AUVORECHNUNGSIMPORT_EXPENSE_ENABLED')",
@@ -225,7 +227,7 @@ class modAuvoRechnungsimport extends DolibarrModules
 			'titre' => 'Setup',
 			'mainmenu' => 'auvorechnungsimport',
 			'leftmenu' => 'auvorechnungsimport_setup',
-			'url' => '/auvorechnungsimport/admin/setup.php',
+			'url' => '/auvorechnungsimport/admin/setup.php?leftmenu=auvorechnungsimport',
 			'langs' => 'admin',
 			'position' => 1110,
 			'enabled' => "isModEnabled('auvorechnungsimport')",
