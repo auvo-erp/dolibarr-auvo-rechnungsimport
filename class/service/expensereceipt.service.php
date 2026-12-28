@@ -10,6 +10,7 @@ require_once dirname(__DIR__, 2).'/core/lib/auvorechnungsimport_doctype.php';
 require_once dirname(__DIR__, 2).'/core/lib/auvorechnungsimport_text.php';
 require_once dirname(__DIR__, 2).'/core/lib/auvorechnungsimport_amounts.php';
 require_once __DIR__.'/importstatus.service.php';
+require_once __DIR__.'/expensedelete.service.php';
 require_once __DIR__.'/leftoutlines.service.php';
 
 /**
@@ -194,7 +195,7 @@ class AuvoRechnungsimportExpenseReceiptService
 		foreach (array('invoice_date', 'lines') as $key) {
 			if (array_key_exists($key, $recognized)) $extracted[$key] = $recognized[$key];
 		}
-		foreach (array('expense_recognized', 'expense_purpose', 'expense_hospitality', 'expense_participants', 'expense_project_id', 'expense_report_choice', 'expense_merge_lines', 'expense_merge_fee') as $key) unset($extracted[$key]);
+		foreach (array(AuvoRechnungsimportExpenseDeleteService::ORIGIN_KEY, 'expense_recognized', 'expense_purpose', 'expense_hospitality', 'expense_participants', 'expense_project_id', 'expense_report_choice', 'expense_merge_lines', 'expense_merge_fee') as $key) unset($extracted[$key]);
 		return $extracted;
 	}
 

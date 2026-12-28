@@ -11,6 +11,7 @@ require_once dirname(__DIR__, 2).'/core/lib/auvorechnungsimport_settings.php';
 require_once dirname(__DIR__, 2).'/core/lib/auvorechnungsimport_text.php';
 require_once __DIR__.'/importstatus.service.php';
 require_once __DIR__.'/expensereceipt.service.php';
+require_once __DIR__.'/expensedelete.service.php';
 
 /**
  * Forward an import to an employee (#29): a document in the invoice import that the employee paid personally becomes
@@ -104,10 +105,19 @@ class AuvoRechnungsimportExpenseForwardService
 		if (!$employee->hasRight('auvorechnungsimport', 'expense', 'own') && !$employee->hasRight('auvorechnungsimport', 'imports', 'read')) return 'AuvoRechnungsimportForwardNoRight';
 		if (!auvorechnungsimport_has_doc_type_column($db)) return 'AuvoRechnungsimportForwardNeedsReactivation';
 
-		return self::guardedUpdate($db, $import, $user, "doc_type = '".AUVORECHNUNGSIMPORT_DOC_TYPE_EXPENSE."', fk_user_expense = ".$employeeId,
-			$docType === AUVORECHNUNGSIMPORT_DOC_TYPE_EXPENSE
-				? "doc_type = '".AUVORECHNUNGSIMPORT_DOC_TYPE_EXPENSE."' AND fk_user_expense <> ".$employeeId
-				: "(doc_type = '".AUVORECHNUNGSIMPORT_DOC_TYPE_INVOICE."' OR doc_type IS NULL)");
+		// Forwarded by the accounting: the note of a direct delivery (for the earlier employee) goes, so it gives nobody the right to delete.
+		$set = "doc_type = '".AUVORECHNUNGSIMPORT_DOC_TYPE_EXPENSE."', fk_user_expense = ".$employeeId;
+		$extracted = json_decode((string) ($import->extracted_data ?? ''), true);
+		$noteGuard = '';
+		if (is_array($extracted) && isset($extracted[AuvoRechnungsimportExpenseDeleteService::ORIGIN_KEY])) {
+			$set .= ", extracted_data = '".$db->escape(auvorechnungsimport_encode_extracted(AuvoRechnungsimportExpenseDeleteService::withoutMarker($extracted), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES))."'";
+			// The data is written back as it was read: a change in between (the employee saved the receipt) makes the update find no row.
+			$noteGuard = " AND extracted_data = '".$db->escape((string) $import->extracted_data)."'";
+		}
+		$guard = $docType === AUVORECHNUNGSIMPORT_DOC_TYPE_EXPENSE
+			? "doc_type = '".AUVORECHNUNGSIMPORT_DOC_TYPE_EXPENSE."' AND fk_user_expense <> ".$employeeId
+			: "(doc_type = '".AUVORECHNUNGSIMPORT_DOC_TYPE_INVOICE."' OR doc_type IS NULL)";
+		return self::guardedUpdate($db, $import, $user, $set, $guard.$noteGuard);
 	}
 
 	/**

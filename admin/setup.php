@@ -66,6 +66,7 @@ if ($action == 'update') {
 	dolibarr_set_const($db, 'AUVORECHNUNGSIMPORT_BANK_LOOKUP', GETPOSTINT('AUVORECHNUNGSIMPORT_BANK_LOOKUP') ? 1 : 0, 'chaine', 0, '', $conf->entity);
 	dolibarr_set_const($db, 'AUVORECHNUNGSIMPORT_EXPENSE_ENABLED', GETPOSTINT('AUVORECHNUNGSIMPORT_EXPENSE_ENABLED') ? 1 : 0, 'chaine', 0, '', $conf->entity);
 	dolibarr_set_const($db, 'AUVORECHNUNGSIMPORT_EXPENSE_MAIL_BY_SENDER', GETPOSTINT('AUVORECHNUNGSIMPORT_EXPENSE_MAIL_BY_SENDER') ? 1 : 0, 'chaine', 0, '', $conf->entity);
+	dolibarr_set_const($db, 'AUVORECHNUNGSIMPORT_EXPENSE_OWN_DELETE', GETPOSTINT('AUVORECHNUNGSIMPORT_EXPENSE_OWN_DELETE') ? 1 : 0, 'chaine', 0, '', $conf->entity);
 	foreach (array('AUVORECHNUNGSIMPORT_UPDATE_BUYPRICE_MODE', 'AUVORECHNUNGSIMPORT_CREATE_ORDER_MODE') as $modeConst) {
 		$mode = GETPOST($modeConst, 'alpha');
 		if (!in_array($mode, array('auto', 'allow', 'deny'), true)) $mode = 'deny';
@@ -223,6 +224,10 @@ print '</td></tr>';
 
 print '<tr class="oddeven"><td>'.$langs->trans('AuvoRechnungsimportExpenseMailBySender').'<br><span class="opacitymedium small">'.$langs->trans('AuvoRechnungsimportExpenseMailBySenderHelp').'</span></td><td>';
 print '<input type="checkbox" name="AUVORECHNUNGSIMPORT_EXPENSE_MAIL_BY_SENDER" value="1"'.(auvorechnungsimport_expense_mail_by_sender() ? ' checked' : '').'>';
+print '</td></tr>';
+
+print '<tr class="oddeven"><td>'.$langs->trans('AuvoRechnungsimportExpenseOwnDelete').'<br><span class="opacitymedium small">'.$langs->trans('AuvoRechnungsimportExpenseOwnDeleteHelp').'</span><br><span class="opacitymedium small">'.$langs->trans('AuvoRechnungsimportExpenseOwnDeleteNote').'</span></td><td>';
+print '<input type="checkbox" name="AUVORECHNUNGSIMPORT_EXPENSE_OWN_DELETE" value="1"'.(auvorechnungsimport_expense_own_delete() ? ' checked' : '').'>';
 print '</td></tr>';
 
 foreach (array(

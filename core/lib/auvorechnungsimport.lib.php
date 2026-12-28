@@ -731,6 +731,12 @@ function auvorechnungsimport_process_file($db, $object, $abspath)
 		}
 	}
 
+	// Read again from the database: a mail that is assigned to an employee while the recognition runs gets its note then.
+	$storedData = (string) $object->extracted_data;
+	if ((int) $object->id > 0 && ($resqlStored = $db->query("SELECT extracted_data FROM ".MAIN_DB_PREFIX."auvorechnungsimport_importedinvoice WHERE rowid = ".((int) $object->id))) && ($rowStored = $db->fetch_object($resqlStored))) {
+		$storedData = (string) $rowStored->extracted_data;
+	}
+	$fields = auvorechnungsimport_carry_over_expense_origin($fields, $storedData);
 	$object->extraction_method = $method;
 	$object->extracted_data = auvorechnungsimport_encode_extracted($fields);
 	// An employee's expense receipt recognized again keeps the supplier the accounting had assigned when none is found.

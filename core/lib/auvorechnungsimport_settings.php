@@ -28,6 +28,7 @@ function auvorechnungsimport_setting_defaults()
 		'AUVORECHNUNGSIMPORT_BANK_LOOKUP' => 0,
 		'AUVORECHNUNGSIMPORT_EXPENSE_ENABLED' => 0,
 		'AUVORECHNUNGSIMPORT_EXPENSE_MAIL_BY_SENDER' => 0,
+		'AUVORECHNUNGSIMPORT_EXPENSE_OWN_DELETE' => 0,
 		'AUVORECHNUNGSIMPORT_CHECK_DE_TAX_ID' => 1,
 		'AUVORECHNUNGSIMPORT_REQUIRE_DE_TAX_ID' => 0,
 		'AUVORECHNUNGSIMPORT_OWN_COMPANY_ALIASES' => '',
@@ -191,6 +192,17 @@ function auvorechnungsimport_expense_enabled()
 function auvorechnungsimport_expense_mail_by_sender()
 {
 	return auvorechnungsimport_setting_flag('AUVORECHNUNGSIMPORT_EXPENSE_MAIL_BY_SENDER');
+}
+
+/**
+ * May an employee delete an expense receipt of their own (one they uploaded or that was delivered to them directly)? Off by
+ * default, switched on in the setup on purpose; off: only the accounting (right "edit imports") deletes.
+ *
+ * @return bool
+ */
+function auvorechnungsimport_expense_own_delete()
+{
+	return auvorechnungsimport_setting_flag('AUVORECHNUNGSIMPORT_EXPENSE_OWN_DELETE');
 }
 
 /**

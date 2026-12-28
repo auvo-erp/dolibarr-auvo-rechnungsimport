@@ -134,6 +134,9 @@ if ($action == 'upload' && $canUpload) {
 			if ($ok) {
 				$object->filepath = $object->id.'/'.$origname;
 				$ok = $object->update($user) > 0;
+				// After update(), which saves the whole object and would overwrite the note. The employee uploaded it themselves:
+				// they may delete it (#49), but only if the option is on right now. A recognition carries the note over.
+				if ($ok && $expenseMode && auvorechnungsimport_expense_own_delete()) $ok = AuvoRechnungsimportExpenseDeleteService::markOrigin($db, (int) $object->id, (int) $user->id, 'upload');
 			}
 		}
 		if ($ok) {
