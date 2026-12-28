@@ -237,6 +237,9 @@ if ($expenseMode) {
 	$title = $langs->trans('ModuleAuvoRechnungsimportName');
 }
 
+// Set before llxHeader() like the core lists: dolgrid reads it there (saved views) and the list form carries it. One fixed value per list, not taken from the request.
+$contextpage = $expenseMode ? 'auvorechnungsimportexpenselist' : 'auvorechnungsimportlist';
+
 llxHeader('', $title);
 
 print load_fiche_titre($title, '', 'fa-file-invoice');
@@ -346,7 +349,6 @@ if (GETPOST('button_removefilter_x', 'alpha') || GETPOST('button_removefilter.x'
 }
 
 // Columns: each user shows or hides them with Dolibarr's column menu (saved per user in MAIN_SELECTEDFIELDS_<contextpage>).
-$contextpage = $expenseMode ? 'auvorechnungsimportexpenselist' : 'auvorechnungsimportlist';
 $arrayfields = array(
 	't.rowid' => array('label' => 'ID', 'checked' => 1, 'position' => 5),
 	't.ref' => array('label' => 'Ref', 'checked' => 0, 'position' => 10),
@@ -529,7 +531,7 @@ if ($resql && ($count = $db->fetch_object($resql))) $total = (int) $count->nb;
 $num = min($limit, max(0, $total - $offset));
 
 $param = '';
-foreach (array('mode' => $mode, 'search_status' => $searchStatus, 'search_id' => $searchId ?: '', 'search_user_creat' => $searchUserCreat ?: '', 'search_user_modif' => $searchUserModif ?: '', 'search_ref' => $searchRef, 'search_filename' => $searchFilename, 'search_method' => $searchMethod, 'search_supplier' => $searchSupplier, 'search_invoice_ref' => $searchInvoiceRef, 'search_amount' => $searchAmount, 'search_source' => $searchSource, 'search_trace_id' => $searchTraceId) as $key => $value) {
+foreach (array('mode' => $mode, 'contextpage' => $contextpage, 'search_status' => $searchStatus, 'search_id' => $searchId ?: '', 'search_user_creat' => $searchUserCreat ?: '', 'search_user_modif' => $searchUserModif ?: '', 'search_ref' => $searchRef, 'search_filename' => $searchFilename, 'search_method' => $searchMethod, 'search_supplier' => $searchSupplier, 'search_invoice_ref' => $searchInvoiceRef, 'search_amount' => $searchAmount, 'search_source' => $searchSource, 'search_trace_id' => $searchTraceId) as $key => $value) {
 	if ($value !== '' && $value !== null) $param .= '&'.$key.'='.urlencode((string) $value);
 }
 foreach ($filterStatuses as $status) $param .= '&filter_status[]='.((int) $status);
@@ -564,6 +566,7 @@ print '<input type="hidden" name="search_status" value="'.dol_escape_htmltag($se
 print '<input type="hidden" name="sortfield" value="'.dol_escape_htmltag($sortfield).'">';
 print '<input type="hidden" name="sortorder" value="'.dol_escape_htmltag($sortorder).'">';
 print '<input type="hidden" name="page" value="0">';
+print '<input type="hidden" name="contextpage" value="'.dol_escape_htmltag($contextpage).'">';
 // Eye button: show or hide receipts at an employee (keeps the other filters).
 $receiptToggle = '';
 if (!$expenseMode && auvorechnungsimport_expense_enabled()) {
