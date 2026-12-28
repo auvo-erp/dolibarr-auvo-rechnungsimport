@@ -711,7 +711,7 @@ $listUser = function ($userId) use ($db, &$listUserCache) {
 
 if ($records) {
 	foreach ($records as $rec) {
-		print '<tr class="oddeven'.(!$expenseMode && !empty($listExpenseOwners[$rec->id]) ? ' opacitymedium' : '').'">';
+		print '<tr class="oddeven'.(!$expenseMode && !empty($listExpenseOwners[$rec->id]) ? ' opacitymedium' : '').'" data-rowid="'.$rec->id.'">';
 		if ($selectorLeft) print '<td></td>';
 		$data = $rec->getExtractedData();
 		// In "My receipts" the file name opens the file itself.
