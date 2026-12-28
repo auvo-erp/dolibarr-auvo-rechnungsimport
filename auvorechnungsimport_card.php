@@ -1041,7 +1041,7 @@ if ($user->hasRight('auvorechnungsimport', 'imports', 'write') && !$isReceipt) {
 // Forward (on) and delete for import writers; give back a receipt also for its employee.
 if ($canForward) $morehtmlright .= dolGetButtonAction('', $langs->trans('AuvoRechnungsimportForwardBtn'), 'default', $_SERVER['PHP_SELF'].'?id='.$object->id.'&action=forward&token='.newToken(), '', 1);
 if ($canGiveBack) $morehtmlright .= auvorechnungsimport_post_action_button($_SERVER['PHP_SELF'].'?id='.(int) $object->id, 'giveback', $langs->trans('AuvoRechnungsimportGiveBackBtn'), 'butAction', array(), $langs->trans('AuvoRechnungsimportGiveBackConfirm'));
-if ($canDeleteImport && $user->hasRight('auvorechnungsimport', 'imports', 'write')) $morehtmlright .= dolGetButtonAction('', $langs->trans('Delete'), 'delete', $_SERVER['PHP_SELF'].'?id='.$object->id.'&action=delete', '', 1);
+if ($canDeleteImport && $user->hasRight('auvorechnungsimport', 'imports', 'write')) $morehtmlright .= dolGetButtonAction('', $langs->trans('Delete'), 'delete', $_SERVER['PHP_SELF'].'?id='.$object->id.'&action=delete&token='.newToken(), '', 1);
 $isSpamReview = (int) $object->status === ImportedInvoice::STATUS_SPAM_REVIEW;
 $nextId = ($isReceipt || (int) $object->status === ImportedInvoice::STATUS_REJECTED) ? 0 : auvorechnungsimport_next_to_review($db, $object->id, $isSpamReview);
 if ($nextId) {
