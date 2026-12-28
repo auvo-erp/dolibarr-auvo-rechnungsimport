@@ -332,7 +332,7 @@ $searchMethod = trim((string) GETPOST('search_method', 'alphanohtml'));
 $searchSupplier = trim((string) GETPOST('search_supplier', 'restricthtml'));
 $searchInvoiceRef = trim((string) GETPOST('search_invoice_ref', 'restricthtml'));
 $searchAmount = trim((string) GETPOST('search_amount', 'alphanohtml'));
-$filterStatuses = array_values(array_filter(array_map('intval', (array) GETPOST('filter_status', 'array')), function ($status) {
+$filterStatuses = array_values(array_filter(array_map('intval', (array) GETPOST('search_statuses', 'array')), function ($status) {
 	return $status >= 0;
 }));
 $searchSource = GETPOST('search_source', 'alpha');
@@ -534,7 +534,7 @@ $param = '';
 foreach (array('mode' => $mode, 'contextpage' => $contextpage, 'search_status' => $searchStatus, 'search_id' => $searchId ?: '', 'search_user_creat' => $searchUserCreat ?: '', 'search_user_modif' => $searchUserModif ?: '', 'search_ref' => $searchRef, 'search_filename' => $searchFilename, 'search_method' => $searchMethod, 'search_supplier' => $searchSupplier, 'search_invoice_ref' => $searchInvoiceRef, 'search_amount' => $searchAmount, 'search_source' => $searchSource, 'search_trace_id' => $searchTraceId) as $key => $value) {
 	if ($value !== '' && $value !== null) $param .= '&'.$key.'='.urlencode((string) $value);
 }
-foreach ($filterStatuses as $status) $param .= '&filter_status[]='.((int) $status);
+foreach ($filterStatuses as $status) $param .= '&search_statuses[]='.((int) $status);
 foreach ($searchDates as $dateField => $range) {
 	foreach ($range as $edge => $date) {
 		if (!$date) continue;
@@ -614,7 +614,7 @@ foreach (array('t.fk_user_creat' => array('search_user_creat', $searchUserCreat,
 }
 foreach (array('t.reminder_count', 't.last_reminder') as $key) if ($shown($key)) print '<td class="liste_titre"></td>';
 if ($shown('t.status')) {
-	print '<td class="liste_titre">'.Form::multiselectarray('filter_status', $statusOptions, array_map('strval', $filterStatuses), 0, 0, 'maxwidth150', 0, 0).'</td>';
+	print '<td class="liste_titre">'.Form::multiselectarray('search_statuses', $statusOptions, array_map('strval', $filterStatuses), 0, 0, 'maxwidth150', 0, 0).'</td>';
 }
 if (!$selectorLeft) print $filterButtonsCell;
 print '</tr>';
