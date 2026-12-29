@@ -729,3 +729,7 @@ AuvoRechnungsimportErrNewProductRef=Please enter a reference for the new product
 AuvoRechnungsimportErrNewProductRefExists=A product with reference %s already exists. Please select it or enter another reference.
 AuvoRechnungsimportExpenseMailBySender=Mails from an employee (sender) as their receipt
 AuvoRechnungsimportExpenseMailBySenderHelp=Off: only the To field counts. On: a mail sent by an employee (sender) becomes their receipt when To names no employee. The sender is easy to forge, and a supplier invoice an employee forwards to the shared address would become a receipt.
+AuvoRechnungsimportExpenseOwnDelete=Employees may delete their own receipts
+AuvoRechnungsimportExpenseOwnDeleteHelp=An employee may delete an open receipt under "My receipts" that they uploaded themselves or that was delivered to them directly. A receipt the accounting forwarded to them is given back, not deleted. Receipts uploaded or delivered before this was switched on carry no origin and stay with the accounting. Off: only the accounting deletes.
+AuvoRechnungsimportExpenseOwnDeleteNote=Before switching this on, clarify the company rules on private use of business mailboxes and on how directly delivered receipts are handled; document them in a works agreement if needed.
+AuvoRechnungsimportOwnDeleteNotAllowed=You cannot delete this receipt yourself. Only your own open receipts can be deleted, ones you uploaded or that were delivered to you directly.

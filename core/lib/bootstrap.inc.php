@@ -25,6 +25,7 @@ require_once dirname(__DIR__, 2).'/class/service/fieldlimits.service.php';
 require_once dirname(__DIR__, 2).'/class/service/supplierorder.service.php';
 require_once dirname(__DIR__, 2).'/class/service/fileduplicate.service.php';
 require_once dirname(__DIR__, 2).'/class/service/importstatus.service.php';
+require_once dirname(__DIR__, 2).'/class/service/expensedelete.service.php';
 require_once dirname(__DIR__, 2).'/class/service/expenseforward.service.php';
 require_once dirname(__DIR__, 2).'/class/service/expensereceipt.service.php';
 require_once dirname(__DIR__, 2).'/class/service/expensereport.service.php';

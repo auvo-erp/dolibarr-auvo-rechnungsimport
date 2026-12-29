@@ -83,3 +83,21 @@ function auvorechnungsimport_encode_extracted(array $data, $flags = JSON_UNESCAP
 {
 	return (string) json_encode(auvorechnungsimport_clean_value($data, auvorechnungsimport_db_keeps_four_byte_chars()), $flags | JSON_INVALID_UTF8_SUBSTITUTE);
 }
+
+/** Key in extracted_data of the note that a mail was delivered directly to an employee (#49). */
+if (!defined('AUVORECHNUNGSIMPORT_EXPENSE_ORIGIN_KEY')) define('AUVORECHNUNGSIMPORT_EXPENSE_ORIGIN_KEY', 'expense_origin');
+
+/**
+ * A new recognition replaces extracted_data. What belongs to the receipt and not to the recognition goes over: the note that the
+ * mail was delivered directly to an employee (#49, AuvoRechnungsimportExpenseDeleteService::ORIGIN_KEY).
+ *
+ * @param array<string,mixed> $fields   Result of the recognition
+ * @param string              $previous extracted_data as it was stored before
+ * @return array<string,mixed>
+ */
+function auvorechnungsimport_carry_over_expense_origin(array $fields, $previous)
+{
+	$old = json_decode((string) $previous, true);
+	if (is_array($old) && isset($old[AUVORECHNUNGSIMPORT_EXPENSE_ORIGIN_KEY])) $fields[AUVORECHNUNGSIMPORT_EXPENSE_ORIGIN_KEY] = $old[AUVORECHNUNGSIMPORT_EXPENSE_ORIGIN_KEY];
+	return $fields;
+}

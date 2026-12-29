@@ -71,6 +71,10 @@ if ($object->fetch($id) <= 0) {
 	accessforbidden('Not found');
 }
 $canDeleteImport = !in_array((int) $object->status, auvorechnungsimport_delete_blocked_statuses(), true);
+// An employee deletes only a receipt of their own that they brought in (checked again when it is deleted).
+$canDeleteOwnReceipt = $isReceipt && !$user->hasRight('auvorechnungsimport', 'imports', 'write')
+	&& AuvoRechnungsimportExpenseDeleteService::userRefusal($db, $user, (int) $object->id) === '';
+$mayDelete = $user->hasRight('auvorechnungsimport', 'imports', 'write') || $canDeleteOwnReceipt;
 if (in_array($action, array('delete', 'confirm_delete'), true) && !$canDeleteImport) {
 	accessforbidden($langs->trans('AuvoRechnungsimportDeleteBlocked'));
 }
@@ -828,17 +832,22 @@ if ($action === 'confirmduplicate' && $user->hasRight('auvorechnungsimport', 'im
 	setEventMessages($langs->trans('AuvoRechnungsimportDuplicateConfirmFailed'), $object->errors, 'errors');
 }
 
-if ($action == 'confirm_delete' && GETPOST('confirm') == 'yes' && $user->hasRight('auvorechnungsimport', 'imports', 'write')) {
+if ($action == 'confirm_delete' && GETPOST('confirm') == 'yes') {
 	auvorechnungsimport_check_token();
-	$filetoremove = DOL_DATA_ROOT.'/auvorechnungsimport/'.$object->filepath;
-	$result = $object->delete($user);
-	if ($result > 0) {
-		if (is_file($filetoremove)) dol_delete_file($filetoremove, 1);
-		dol_delete_dir(dirname($filetoremove), 1);
-		header('Location: '.dol_buildpath('/auvorechnungsimport/auvorechnungsimport_list.php', 1));
-		exit;
+	if ($mayDelete) {
+		$filetoremove = DOL_DATA_ROOT.'/auvorechnungsimport/'.$object->filepath;
+		$result = $object->delete($user);
+		if ($result > 0) {
+			if (is_file($filetoremove)) dol_delete_file($filetoremove, 1);
+			dol_delete_dir(dirname($filetoremove), 1);
+			header('Location: '.dol_buildpath('/auvorechnungsimport/auvorechnungsimport_list.php', 1));
+			exit;
+		}
+		setEventMessages($langs->trans('AuvoRechnungsimportErrDelete'), $object->errors, 'errors');
+	} else {
+		// Confirmed by someone who may not delete it (any more): say so instead of showing the page again without a word.
+		setEventMessages($langs->trans('AuvoRechnungsimportOwnDeleteNotAllowed'), null, 'errors');
 	}
-	setEventMessages($langs->trans('AuvoRechnungsimportErrDelete'), $object->errors, 'errors');
 }
 
 // Forward to an employee (#29): the document becomes their expense receipt and leaves the invoice pages.
@@ -1000,7 +1009,7 @@ if ($action == 'forward' && $canForward) {
 	));
 	print $form->formconfirm($_SERVER['PHP_SELF'].'?id='.$object->id, $langs->trans('AuvoRechnungsimportForwardTitle'), $langs->trans('AuvoRechnungsimportForwardConfirm'), 'confirm_forward', $forwardQuestion, '', 0, 250, 500);
 }
-	if ($action == 'delete' && $canDeleteImport) {
+	if ($action == 'delete' && $canDeleteImport && $mayDelete) {
 	print $form->formconfirm($_SERVER['PHP_SELF'].'?id='.$object->id, $langs->trans('AuvoRechnungsimportDeleteTitle'), $langs->trans('AuvoRechnungsimportDeleteConfirm'), 'confirm_delete', '', '', 0);
 }
 
@@ -1041,7 +1050,7 @@ if ($user->hasRight('auvorechnungsimport', 'imports', 'write') && !$isReceipt) {
 // Forward (on) and delete for import writers; give back a receipt also for its employee.
 if ($canForward) $morehtmlright .= dolGetButtonAction('', $langs->trans('AuvoRechnungsimportForwardBtn'), 'default', $_SERVER['PHP_SELF'].'?id='.$object->id.'&action=forward&token='.newToken(), '', 1);
 if ($canGiveBack) $morehtmlright .= auvorechnungsimport_post_action_button($_SERVER['PHP_SELF'].'?id='.(int) $object->id, 'giveback', $langs->trans('AuvoRechnungsimportGiveBackBtn'), 'butAction', array(), $langs->trans('AuvoRechnungsimportGiveBackConfirm'));
-if ($canDeleteImport && $user->hasRight('auvorechnungsimport', 'imports', 'write')) $morehtmlright .= dolGetButtonAction('', $langs->trans('Delete'), 'delete', $_SERVER['PHP_SELF'].'?id='.$object->id.'&action=delete', '', 1);
+if ($canDeleteImport && $mayDelete) $morehtmlright .= dolGetButtonAction('', $langs->trans('Delete'), 'delete', $_SERVER['PHP_SELF'].'?id='.$object->id.'&action=delete&token='.newToken(), '', 1);
 $isSpamReview = (int) $object->status === ImportedInvoice::STATUS_SPAM_REVIEW;
 $nextId = ($isReceipt || (int) $object->status === ImportedInvoice::STATUS_REJECTED) ? 0 : auvorechnungsimport_next_to_review($db, $object->id, $isSpamReview);
 if ($nextId) {

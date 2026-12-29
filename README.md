@@ -717,6 +717,7 @@ jedes Modul bleibt einzeln installier- und entfernbar.
 
 ### 1.2.0 (in Arbeit)
 
+- Neu: Mitarbeiter können unter „Meine Belege“ einen eigenen, offenen Beleg selbst löschen (#49), auch ohne das Recht „Importe bearbeiten“. Gilt nur für Belege, die sie selbst hochgeladen haben oder die der E-Mail-Kollektor ihnen direkt zugestellt hat; von der Buchhaltung weitergeleitete Belege werden zurückgegeben. Einstellung `AUVORECHNUNGSIMPORT_EXPENSE_OWN_DELETE` (Standard: aus). Belege von vor dem Einschalten bleiben bei der Buchhaltung. Kein Löschprotokoll, REST-API unverändert.
 - Behoben: Die Menüeinträge des Moduls geben `leftmenu` (den Wert ihrer Gruppe, wie die Vorlage des Modulbuilders in Dolibarr 25) in der URL mit. Mit Dolibarr 25 klappt das Menü des Moduls sonst nach jedem Klick auf einen Unterpunkt wieder zu. Nach dem Update das Modul einmal deaktivieren und wieder aktivieren (die Menüzeilen stehen in der Datenbank).
 - Behoben: Die Importliste setzt `contextpage` wie die Listen des Dolibarr-Kerns (vor dem Seitenkopf und als verstecktes Feld im Formular). Ohne das bot dolgrid keine gespeicherten Ansichten an.
 - Behoben: Die Zeilen der Importliste tragen `data-rowid` (wie die Listen des Dolibarr-Kerns). Ohne diese Angabe hielt dolgrid die Zeilen-ID für unsicher, schaltete das Blättern ab und lud die Seite beim Sortieren jedes Mal neu.

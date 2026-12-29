@@ -291,6 +291,10 @@ class ActionsAuvoRechnungsimport extends CommonHookActions
 					dol_syslog('AuVo Rechnungsimport Email Collector: could not assign receipt '.$file['name'].' to user '.$receiptOwnerId.': '.$this->db->lasterror(), LOG_ERR);
 					return $this->failEmailCollectorImport($langs->trans('AuvoRechnungsimportEmailCreateFailed', $file['name']));
 				}
+				// Delivered to the employee directly: the employee may delete it themselves (#49). Without the note nothing else changes.
+				if (auvorechnungsimport_expense_own_delete() && !AuvoRechnungsimportExpenseDeleteService::markOrigin($this->db, $import->id, $receiptOwnerId, 'direct')) {
+					dol_syslog('AuVo Rechnungsimport Email Collector: could not note the delivery of receipt '.$file['name'].' to user '.$receiptOwnerId.': '.$this->db->lasterror(), LOG_WARNING);
+				}
 				$receiptFiles++;
 			}
 		}

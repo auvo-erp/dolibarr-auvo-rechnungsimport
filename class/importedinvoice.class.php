@@ -11,6 +11,7 @@
 require_once DOL_DOCUMENT_ROOT.'/core/class/commonobject.class.php';
 require_once dirname(__DIR__).'/core/lib/auvorechnungsimport_settings.php';
 require_once dirname(__DIR__).'/core/lib/auvorechnungsimport_trace.php';
+require_once __DIR__.'/service/expensedelete.service.php';
 
 /**
  * CRUD class for one uploaded supplier invoice awaiting (or past) import.
@@ -160,6 +161,11 @@ class ImportedInvoice extends CommonObject
 	{
 		global $langs;
 
+		// An employee without the right to edit imports deletes only a receipt of their own, checked on the state read under lock.
+		if (!$user->hasRight('auvorechnungsimport', 'imports', 'write')) {
+			return $this->deleteAsEmployee($user, $notrigger);
+		}
+
 		// Enforce the admin's status restriction here as well as in the card UI,
 		// so any server-side caller of delete() gets the same protection.
 		if ($this->status === null && !empty($this->id)) {
@@ -172,6 +178,39 @@ class ImportedInvoice extends CommonObject
 		}
 
 		return $this->deleteCommon($user, $notrigger);
+	}
+
+	/**
+	 * Deletion by an employee (#49 point 4): the rule runs again on the row as it is now, in the same transaction, so a
+	 * receipt taken over or forwarded between the page and the confirmation stays.
+	 *
+	 * @param User $user
+	 * @param int $notrigger
+	 * @return int
+	 */
+	private function deleteAsEmployee(User $user, $notrigger)
+	{
+		global $langs;
+
+		$fail = function ($message) use ($langs) {
+			$this->error = $langs ? $langs->trans($message) : $message;
+			$this->errors[] = $this->error;
+			return -1;
+		};
+		if (!$this->db->begin()) {
+			return $fail('Error');
+		}
+		$reason = AuvoRechnungsimportExpenseDeleteService::userRefusal($this->db, $user, (int) $this->id, true);
+		if ($reason !== '') {
+			$this->db->rollback();
+			return $fail($reason);
+		}
+		$result = $this->deleteCommon($user, $notrigger);
+		if ($result > 0 && $this->db->commit()) {
+			return $result;
+		}
+		$this->db->rollback();
+		return $result > 0 ? $fail('Error') : $result;
 	}
 
 	/**
