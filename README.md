@@ -739,6 +739,10 @@ jedes Modul bleibt einzeln installier- und entfernbar.
 
 ## Changelog
 
+### 1.2.1 (in Arbeit)
+
+- Behoben: Teilen mehrere Artikel eines Lieferanten dieselbe Lieferantenartikelnummer (wiederkehrende Rechnungen, andere Bezeichnung), schlägt der Abgleich nicht mehr den ersten Artikel vor. Es entscheidet die gelernte Bezeichnung; ohne eindeutigen Treffer gibt es keinen Vorschlag, ebenso wenn eine eindeutige Nummer und die gelernte Bezeichnung auf verschiedene Artikel zeigen. Barcode, Käuferartikelnummer und die Variantenerkennung gelten weiter. Trägt der Lieferantenpreis wegen Dolibarrs Eindeutigkeit eine Ersatzreferenz, steht die echte Nummer in der Lieferantenbeschreibung („Supplier item no. on invoice: …“) und wird dort erkannt; die Ersatzreferenz gilt nicht als Lieferantennummer. Bereits vorhandene Preiszeilen mit Ersatzreferenz ohne diesen Hinweis bleiben unverändert. Wer früher eindeutige Nummern hatte, zu denen eine andere Bezeichnung gelernt wurde, bekommt für solche Zeilen jetzt keinen Vorschlag mehr, bis er einmal zuordnet. Ist in Dolibarr `PRODUIT_FOURN_TEXTS` gesetzt, übernehmen Lieferantenbestellungen die Lieferantenbeschreibung samt diesem Hinweis (PR #62).
+
 ### 1.2.0 — Belege per E-Mail, Datenschutz für Mitarbeiter, Dolibarr 25 (Januar 2027)
 
 - Neu: Mitarbeiter können unter „Meine Belege“ einen eigenen, offenen Beleg selbst löschen (#49), auch ohne das Recht „Importe bearbeiten“. Gilt nur für Belege, die sie selbst hochgeladen haben oder die der E-Mail-Kollektor ihnen direkt zugestellt hat; von der Buchhaltung weitergeleitete Belege werden zurückgegeben. Einstellung `AUVORECHNUNGSIMPORT_EXPENSE_OWN_DELETE` (Standard: aus). Belege von vor dem Einschalten bleiben bei der Buchhaltung. Kein Löschprotokoll, REST-API unverändert.
