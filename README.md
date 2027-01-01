@@ -85,7 +85,8 @@ direkten Rückmeldung.
 ## Voraussetzungen
 
 - **Dolibarr** ab 19.0 (bei Aktivierung geprüft), entwickelt und im Einsatz
-  mit 24.0
+  mit 24.0; Menü, Liste und Spesenbelege zusätzlich mit der Beta von 25
+  getestet
 - **PHP** 8.1+ mit der Erweiterung `dom`
 - Dolibarr-Module **Lieferanten** und **Geschäftspartner** (werden bei
   Aktivierung mit eingeschaltet); für Produktvarianten das Modul **Varianten**
@@ -120,9 +121,6 @@ startet seinen vorhandenen Hintergrundprozess, nachdem der Sammler seine
 Datenbanktransaktion abgeschlossen hat. Das Cron-Modul ist dafür nicht
 erforderlich. Kann der Prozess nicht gestartet werden, bleiben die
 Anhänge in der Warteschlange und der Fehler wird im Dolibarr-Log vermerkt.
-Nach dem Update auf diese Version AuVo Rechnungsimport einmal deaktivieren und
-wieder aktivieren, damit Dolibarr den Hook registriert und die neue Spalte
-`source` anlegt.
 
 Der E-Mail-Sammler verbindet sich mit dem vom Administrator eingerichteten
 IMAP-Dienst. Die Anhänge werden im Dokumentenverzeichnis von Dolibarr für die
@@ -143,7 +141,8 @@ Danach gibt es im Hauptmenü den Eintrag **Eingangsrechnungen**.
 (alten Ordner vorher **außerhalb** von `custom/` sichern, sonst lädt Dolibarr
 beide). Neue Versionen können neue Einstellungen oder Tabellen mitbringen –
 dann das Modul einmal deaktivieren und wieder aktivieren; die Daten bleiben
-dabei erhalten.
+dabei erhalten. Fehlen in der Datenbank Spalten oder Zusatzfelder einer neueren
+Version, weist die Einstellungsseite des Moduls darauf hin.
 
 ### Umstieg von InvoiceImport (0.2.x)
 
@@ -256,6 +255,9 @@ einmal):
     Gesamt/Einzel ist ganzzahlig, gilt das als Menge. Eingerückte Folgezeilen
     (Farbe, Variante) werden an die Bezeichnung angehängt, Summen-/Steuer-/
     Zahlungszeilen per Stichwort übersprungen.
+  - Tabellen **ohne Einzelpreis** (Menge, Text, USt-Satz, Zeilensumme, z. B.
+    Mobilfunkrechnungen) werden gelesen, wenn die Summe der Zeilen als Betrag
+    auf der Rechnung steht.
   - Abgleich mit dem Rechnungsbetrag: stimmt die Summe mit netto überein →
     Nettopreise, mit brutto → Bruttopreise (Zeilen werden dann als TTC
     angelegt). Nennt die Rechnung genau einen USt-Satz, gilt er für Zeilen ohne
@@ -326,6 +328,16 @@ einmal):
   Grund und stehen nur dann in der Notiz, wenn einer eingetragen ist.
   Eine gelöschte Position bleibt mit ihrem Grund erhalten, auch wenn die
   Prüfung zwischendurch gespeichert wird.
+- **Neuer Artikel aus einer Position**: Die Einstellung „Neuer Artikel: Referenz“
+  (`AUVORECHNUNGSIMPORT_NEW_PRODUCT_REF_MODE`) legt fest, wie die Referenz
+  entsteht: Lieferanten-Artikelnummer als Referenz (Standard; gleiche Nummer =
+  ein Artikel), eigenes Schema mit einem Artikel je Lieferantennummer, oder
+  eigenes Schema mit getrenntem Artikel bei abweichender Beschreibung (für
+  Varianten mit gleicher Modellnummer). Im eigenen Schema bleibt die Referenz
+  leer (Eingabe oder Nummerierungsmaske), die Lieferantennummer steht nur im
+  Lieferantenpreis. Haben zwei Positionen derselben Rechnung dieselbe Nummer,
+  wird die zweite auf den Artikel der ersten gebucht; den Einkaufspreis schreibt
+  nur die erste.
 - **Mitlernen**: Beim Anlegen wird der gewählte Artikel pro Lieferant gemerkt;
   wird ein Vorschlag geleert, wird die Zuordnung wieder vergessen. Optional
   (Checkbox) werden Einkaufspreis und Lieferanten-Artikelnummer der Menge-1-
@@ -398,10 +410,12 @@ einmal):
 Ab 1.1.0, eingeschaltet über die Einstellung „Spesenbelege“ (`AUVORECHNUNGSIMPORT_EXPENSE_ENABLED`, ab Werk aus). Belege, die ein Mitarbeiter selbst bezahlt hat, laufen durch dieselbe Erkennung wie Rechnungen, werden aber nicht als Lieferantenrechnung gebucht, sondern in eine Dolibarr-Spesenabrechnung übernommen.
 
 - **Wege zum Mitarbeiter:** Die Buchhaltung leitet einen Import auf der Prüfseite an einen Mitarbeiter weiter, oder der Mitarbeiter lädt seine Belege unter „Meine Belege“ selbst hoch. Weitergeleitete Belege bleiben in der Importliste sichtbar (grau, „Spesenbeleg“ mit Mitarbeiter); das Auge in der Titelleiste blendet sie aus. „Zurück in die Rechnungsprüfung“ stellt den Stand vor der Weiterleitung wieder her.
-- **Per E-Mail-Kollektor:** Mit der Aktion „In Rechnungsimport übernehmen“ landet ein Anhang unter „Meine Belege“ eines Mitarbeiters, wenn genau ein aktiver Benutzer mit dem Recht für eigene Belege im An-Feld steht (auch mit +Zusatz, z. B. `name+belege@firma.de`); sonst bleibt es eine Rechnung. Mit der Einstellung `AUVORECHNUNGSIMPORT_EXPENSE_MAIL_BY_SENDER` (Standard aus) entscheidet dann der Absender; ohne sie nicht, denn der Absender ist leicht zu fälschen und eine vom Mitarbeiter an die gemeinsame Adresse weitergeleitete Lieferantenrechnung würde sonst zum Beleg. Cc zählt nicht (ein Kollege in Kopie einer Lieferantenrechnung soll sie nicht aus der Rechnungsprüfung nehmen). Admins zählen nur, wenn sie das Recht über eine Gruppe haben, denn Dolibarr gibt ihnen beim Aktivieren alle Rechte des Moduls. Bei keinem oder mehreren Treffern bleibt es eine Rechnung, ebenso wenn im An-Feld neben dem Mitarbeiter ein weiterer Empfänger derselben Domain steht (dann gilt die Mail als nicht privat und geht an die Buchhaltung); Empfänger anderer Domains zählen nicht. Spam und Dubletten werden nicht zugeordnet.
+- **Per E-Mail-Kollektor:** Mit der Aktion „In Rechnungsimport übernehmen“ landet ein Anhang unter „Meine Belege“ eines Mitarbeiters, wenn genau ein aktiver Benutzer mit dem Recht für eigene Belege im An-Feld steht (auch mit +Zusatz, z. B. `name+belege@firma.de`); sonst bleibt es eine Rechnung. Mit der Einstellung `AUVORECHNUNGSIMPORT_EXPENSE_MAIL_BY_SENDER` (Standard aus) entscheidet dann der Absender; ohne sie nicht, denn der Absender ist leicht zu fälschen und eine vom Mitarbeiter an die gemeinsame Adresse weitergeleitete Lieferantenrechnung würde sonst zum Beleg. Cc zählt nicht (ein Kollege in Kopie einer Lieferantenrechnung soll sie nicht aus der Rechnungsprüfung nehmen). Admins zählen nur, wenn sie das Recht über eine Gruppe haben, denn Dolibarr gibt ihnen beim Aktivieren alle Rechte des Moduls. Bei keinem oder mehreren Treffern bleibt es eine Rechnung, ebenso wenn im An-Feld neben dem Mitarbeiter ein weiterer Empfänger derselben Domain steht (dann gilt die Mail als nicht privat und geht an die Buchhaltung); Empfänger anderer Domains zählen nicht. Eine Mail, deren Message-ID schon auf einem Import steht (zum Beispiel dieselbe Mail im Postfach eines zweiten Empfängers), bleibt ebenfalls eine Rechnung. Spam und Dubletten werden nicht zugeordnet.
+- **Belege per E-Mail abschalten:** Jeder Mitarbeiter kann unter „Meine Belege“ abschalten, dass der E-Mail-Kollektor Mails an seine Adresse übernimmt (Datenschutz). Dazu bestätigt er, dass er betriebsrelevante Belege selbst hochladen muss. Mails an ihn werden dann nicht übernommen, auch keine Lieferantenrechnung; was er selbst an den Kollektor schickt, wird weiter übernommen. Die Wahl steht mit dem Zeitpunkt der Bestätigung als Benutzerparameter.
 - **Verfolgungsnummer (Trace-ID):** Ein Import aus dem E-Mail-Kollektor speichert die `Message-ID` der Mail unverändert (mit spitzen Klammern). Sie steht auf der Prüfseite und als ausblendbare, durchsuchbare Spalte in der Importliste; so lässt sich ein Import mit der Nachrichtenablaufverfolgung des Mailservers (z. B. Exchange) abgleichen. Die Suche findet sie mit und ohne spitze Klammern. Nach dem Update das Modul einmal deaktivieren und wieder aktivieren (neue Spalte).
 - **Belegseite:** Der Mitarbeiter sieht die Prüfseite mit gesperrtem Kopf und Lieferanten. Er korrigiert Datum, Bewirtung (Geschäftsessen mit Gästen: Anlass und Teilnehmer sind dann Pflicht und stehen einmal in der öffentlichen Notiz der Spesenabrechnung, nicht in jeder Position) und die Positionen (weglassen mit Grund, Beträge, Steuersatz, Spesenart je Position); Artikel kann er nicht ändern oder anlegen. Mit „Positionen zusammenfassen“ wird der Beleg in der Spesenabrechnung zu einer Position je Steuersatz (z. B. Restaurantbon: „Bewirtung 7 %“ und „Bewirtung 19 %“) mit wählbarer Spesenart; bleibt die Spesenart „wie die Positionen“, werden Positionen verschiedener Spesenart getrennt zusammengefasst; bei Bewirtung stehen Anlass und Teilnehmer dann auch in diesen Positionen. Der Beleg selbst behält seine Positionen. Der Mitarbeiter kann seinen offenen Beleg auch „Neu erkennen“ lassen (seine Eingaben werden dabei ersetzt).
-- **Spesenabrechnung:** Oben auf der Belegseite wählt er einen eigenen offenen Entwurf oder eine neue Spesenabrechnung. „In Spesenabrechnung übernehmen“ legt je gebuchter Position eine Zeile an (Menge 1, Bruttobetrag, Spesenart, Steuersatz), hängt den Beleg als Datei an alle Zeilen und setzt den Beleg auf „Importiert“. Wird die Spesenabrechnung später gelöscht, ist der Beleg wieder offen.
+- **Spesenabrechnung:** Oben auf der Belegseite wählt er einen eigenen offenen Entwurf oder eine neue Spesenabrechnung. „In Spesenabrechnung übernehmen“ legt je gebuchter Position eine Zeile an (Menge 1, Bruttobetrag, Spesenart, Steuersatz), hängt den Beleg als Datei an alle Zeilen und setzt den Beleg auf „Importiert“. Wird die Spesenabrechnung später gelöscht, ist der Beleg wieder offen. Werden nur die Positionen eines Belegs aus der Spesenabrechnung gelöscht, weist die Belegseite darauf hin und kann ihn wieder öffnen (die Liste zeigt „Positionen gelöscht“).
+- **Eigene Belege löschen:** Mit der Einstellung „Mitarbeiter dürfen eigene Belege löschen“ (`AUVORECHNUNGSIMPORT_EXPENSE_OWN_DELETE`, ab Werk aus) darf ein Mitarbeiter einen offenen Beleg löschen, den er selbst hochgeladen hat oder der ihm direkt zugestellt wurde, auch ohne das Recht „Importe bearbeiten“. Von der Buchhaltung weitergeleitete Belege gibt er zurück, löschen kann er sie nicht. Belege, die vor dem Einschalten kamen, bleiben bei der Buchhaltung. Vor dem Einschalten die betrieblichen Regeln zu Dienstpostfächern klären. Ein Löschprotokoll gibt es nicht.
 - **Zusatzfelder an der Spesenabrechnung** (legt das Modul beim Aktivieren an; sichtbar nur bei eingeschalteten Spesenbelegen, Einstellung `AUVORECHNUNGSIMPORT_EXPENSE_ENABLED`, wer Spesenabrechnungen ohne Spesenbelege nutzt, sieht sie nicht; bei bestehenden Installationen zieht das erneute Aktivieren die Bedingung nach): Art (Dienstreise oder Auslagenersatz), Titel, Geschäftspartner, Projekt, Kontakt, Reiseziel. Das Reiseziel einer neuen Dienstreise wird mit dem Ort des Kontakts vorbelegt, sonst mit dem des Geschäftspartners, und ist überschreibbar. Eine Dienstreise braucht einen Titel und einen Geschäftspartner oder ein Projekt; das prüft das Modul beim Anlegen und bei der Freigabe in Dolibarr. Das Projekt des Kopfes wird in jede neue Zeile übernommen. Der Titel einer neuen Abrechnung wird vorbelegt und beginnt mit dem Zeitraum, damit die Liste danach sortiert: „2026-12-01 - 2026-12-31 - Auslagenersatz“ bzw. „2026-12-03 - 2026-12-03 - Dienstreise - Kunde - Projekt“.
 - **Gleicher Zeitraum:** Dolibarr erlaubt ab Werk keine zweite Spesenabrechnung, deren Zeitraum sich mit einer anderen desselben Mitarbeiters überschneidet. Das Modul hält sich daran für einen neuen Auslagenersatz (der Beleg gehört dann in den offenen); Dienstreisen dürfen sich überschneiden (zwei Kunden auf einer Reise). Wer mehrere Dienstreisen im selben Zeitraum auch direkt in Dolibarr anlegen will, setzt unter Einstellungen → Sonstiges `EXPENSEREPORT_ALLOW_OVERLAPPING_PERIODS` = `1`.
 - **Nachreichen:** Liegt das Belegdatum im Zeitraum eines genehmigten oder bezahlten Auslagenersatzes, wird der Beleg nachgereicht: in den offenen Auslagenersatz, dessen Zeitraum das heutige Datum enthält, oder einen neuen für den aktuellen Monat (alte Entwürfe nicht). Die Position behält das Belegdatum, der Zeitraum wird nicht erweitert. Die Seite zeigt einen Hinweis, die Position bekommt „[Notiz]“, die private Notiz nennt die abgerechnete Spesenabrechnung. Mit `EXPENSEREPORT_BLOCK_LINE_CREATION_IF_NOT_BETWEEN_DATES` lehnt das Modul das Nachreichen ab. Wartet die Spesenabrechnung des Zeitraums noch auf Genehmigung, muss sie erst auf Entwurf zurückgesetzt werden; die Seite weist darauf hin.
@@ -415,8 +429,8 @@ Rechnungen lassen sich auch von außen einliefern, zum Beispiel aus einem Skript
 Scanner-Software. Dafür muss das Dolibarr-Modul „API/Web-Services (REST)“ aktiv sein. Der
 Benutzer des API-Schlüssels braucht Rechte des Moduls:
 
-- „Importe einsehen“ und „Rechnungen hochladen …“: wie in der Oberfläche, alle Importe sichtbar, Hochladen und
-  Löschen erlaubt.
+- „Importe einsehen“ und „Rechnungen hochladen …“: wie in der Oberfläche, alle Rechnungsimporte sichtbar, Hochladen und
+  Löschen erlaubt. Spesenbelege von Mitarbeitern liefert die API nicht; sie gelten dort als „nicht gefunden“.
 - „Über die API nur eigene Rechnungen einliefern und deren Status abfragen“: für externe Aufrufer. Mit nur
   diesem Recht darf der Benutzer einliefern (`POST`) und den Status und die Werte seiner **eigenen** Importe
   abfragen (`GET`, Liste); fremde Importe sind für ihn „nicht gefunden“, löschen darf er nicht (`403`). Da ein
@@ -634,28 +648,38 @@ optionale Lieferantenbestellung (Fehler rollt die Rechnung nicht zurück). Der
 Test läuft im CI; Dolibarrs eigene Validierung wird dabei nicht ausgeführt.
 
 Weitere eigenständige Skripte ohne Testframework (jedes beendet sich mit
-Fehlercode, wenn eine Prüfung scheitert):
+Fehlercode, wenn eine Prüfung scheitert). Die vollständige Liste der Tests, die
+die CI bei jedem Push ausführt, steht in `.github/workflows/ci.yml`; darunter zum
+Beispiel:
 
-- `php tests/structured-lock-tests.php` (CI): Sperre der Pflichtfelder bei
-  strukturierten E-Rechnungen und Lieferantenzuordnung über USt-ID/Steuernummer.
-- `php tests/tax-id-check-tests.php` (CI): Regel „deutscher Lieferant ohne
-  USt-IdNr./Steuernummer über 250 € brutto“.
-- `php tests/reminder-tests.php` (CI): Empfängerliste, wachsende Erinnerungsabstände
-  und der Aufbau der Mail (mit Platzhaltern für die Dolibarr-Funktionen).
-- `php tests/new-product-tests.php` (CI): Referenz und Buchungskonto (Einkauf) eines neuen Artikels.
-- `php tests/supplier-code-tests.php` (CI): Lieferantennummer eines neuen Lieferanten gegen das
-  Nummernmodul und das Ziel der eigenen Kundennummer beim Lieferanten.
-- `php tests/attachment-name-tests.php` (CI): Dekodierung von Anhangsnamen aus E-Mails.
-- `php tests/hash-duplicate-tests.php` (CI): Datei-Hashes, Pfadprüfung für ECM-Dateien
-  und die gespeicherten Duplikatdaten (die Datenbanksuche selbst braucht Dolibarr).
-- `php tests/own-company-tests.php`: Erkennung der eigenen Firma (USt-ID,
-  Steuernummer, Name; bei E-Rechnungen entscheiden die Kennungen).
-- `php tests/text-recognition-tests.php`: Kopfdaten-Erkennung im PDF-Text
-  (Rechnungsnummer, Bruttosumme, Fälligkeit, Zahlungsart, Land).
+- `structured-lock-tests.php`: Sperre der Pflichtfelder bei strukturierten
+  E-Rechnungen und Lieferantenzuordnung über USt-ID/Steuernummer.
+- `tax-id-check-tests.php`: Regel „deutscher Lieferant ohne USt-IdNr./Steuernummer
+  über 250 € brutto“.
+- `new-product-tests.php`, `supplier-code-tests.php`, `supplier-match-tests.php`:
+  neue Artikel und Lieferanten, Lieferantennummer, Zuordnung.
+- `hash-duplicate-tests.php`, `attachment-name-tests.php`, `reminder-tests.php`:
+  Duplikate über Datei-Hash, Anhangsnamen aus E-Mails, Erinnerungs-Mail.
+- `expense-*-tests.php`, `mail-owner-tests.php`, `doc-type-tests.php`:
+  Spesenbelege (Weiterleiten, Belegseite, Spesenabrechnung, Löschen) und die
+  Zuordnung von Mails zu Mitarbeitern.
+- `api-*-tests.php`: REST-API (Rechte, Modell, Einliefern).
+- `status-rules-tests.php`, `schema-check-tests.php`, `settings-tests.php`:
+  Statusregeln, Spaltenprüfung im Setup, Einstellungen nur über die Hilfsdatei.
 
-Die beiden letzten laden den Dolibarr-Kern aus `../../` und laufen deshalb nicht
-in der CI. Die Tests deklarieren kleine Platzhalter für Modul- und
-Dolibarr-Funktionen; wer einen echten Helfer ändert, passt den Platzhalter an.
+Diese Tests laden den Dolibarr-Kern aus `../../` und laufen deshalb nicht in der
+CI (vor einem Release lokal ausführen):
+
+- `invoice-calculation-tests.php` (siehe oben),
+- `own-company-tests.php`: Erkennung der eigenen Firma (USt-ID, Steuernummer,
+  Name; bei E-Rechnungen entscheiden die Kennungen),
+- `text-recognition-tests.php`: Kopfdaten-Erkennung im PDF-Text
+  (Rechnungsnummer, Bruttosumme, Fälligkeit, Zahlungsart, Land),
+- `importedinvoice-delete-tests.php`: Löschen eines Belegs durch den Mitarbeiter
+  mit echtem `CommonObject::deleteCommon()`.
+
+Die Tests deklarieren kleine Platzhalter für Modul- und Dolibarr-Funktionen;
+wer einen echten Helfer ändert, passt den Platzhalter an.
 
 ### Testrechnungen erzeugen
 
