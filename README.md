@@ -656,8 +656,9 @@ Beispiel:
   E-Rechnungen und Lieferantenzuordnung über USt-ID/Steuernummer.
 - `tax-id-check-tests.php`: Regel „deutscher Lieferant ohne USt-IdNr./Steuernummer
   über 250 € brutto“.
-- `new-product-tests.php`, `supplier-code-tests.php`, `supplier-match-tests.php`:
-  neue Artikel und Lieferanten, Lieferantennummer, Zuordnung.
+- `new-product-tests.php`, `supplier-code-tests.php`, `supplier-match-tests.php`,
+  `supplier-ref-tests.php`: neue Artikel und Lieferanten, Lieferantennummer,
+  Zuordnung, geteilte Lieferantenartikelnummern.
 - `hash-duplicate-tests.php`, `attachment-name-tests.php`, `reminder-tests.php`:
   Duplikate über Datei-Hash, Anhangsnamen aus E-Mails, Erinnerungs-Mail.
 - `expense-*-tests.php`, `mail-owner-tests.php`, `doc-type-tests.php`:
@@ -676,7 +677,11 @@ CI (vor einem Release lokal ausführen):
 - `text-recognition-tests.php`: Kopfdaten-Erkennung im PDF-Text
   (Rechnungsnummer, Bruttosumme, Fälligkeit, Zahlungsart, Land),
 - `importedinvoice-delete-tests.php`: Löschen eines Belegs durch den Mitarbeiter
-  mit echtem `CommonObject::deleteCommon()`.
+  mit echtem `CommonObject::deleteCommon()`,
+- `match-lines-tests.php`: Artikelvorschlag und Mitlernen mit den echten
+  Funktionen gegen eine MySQL-Datenbank, die der Test anlegt und wieder löscht
+  (Zugang über `AUVO_TEST_MYSQL_HOST`/`_USER`/`_PW`, Standard `root` auf
+  localhost; ohne MySQL überspringt er sich).
 
 Die Tests deklarieren kleine Platzhalter für Modul- und Dolibarr-Funktionen;
 wer einen echten Helfer ändert, passt den Platzhalter an.
