@@ -1086,6 +1086,36 @@ function auvorechnungsimport_line_keys($line)
 }
 
 /**
+ * Articles of a supplier whose price rows carry this supplier article number: in "ref_fourn" or, for a row that had to keep a
+ * replacement there, in its description (then only that number counts). The article's own reference in "ref_fourn" is a real
+ * number as well - in the import mode "supplier" the article gets the supplier number as its reference on purpose.
+ *
+ * @param DoliDB $db
+ * @param int $fkSoc
+ * @param string $ref Supplier article number of the line
+ * @return int[] Distinct product ids
+ */
+function auvorechnungsimport_products_by_supplier_ref($db, $fkSoc, $ref)
+{
+	$found = array();
+	$sql = "SELECT pfp.fk_product, pfp.ref_fourn, pfp.desc_fourn as desc_supplier FROM ".MAIN_DB_PREFIX."product_fournisseur_price as pfp";
+	$sql .= " INNER JOIN ".MAIN_DB_PREFIX."product as p ON p.rowid = pfp.fk_product";
+	$sql .= " WHERE pfp.fk_soc = ".((int) $fkSoc)." AND pfp.entity IN (".getEntity('productsupplierprice').")";
+	$sql .= " AND (pfp.ref_fourn = '".$db->escape($ref)."' OR pfp.desc_fourn LIKE '%".$db->escape($db->escapeforlike(AUVORECHNUNGSIMPORT_SUPPLIER_REF_NOTE.$ref))."%')";
+	$resql = $db->query($sql);
+	while ($resql && ($obj = $db->fetch_object($resql))) {
+		$noted = auvorechnungsimport_supplier_ref_from_note((string) $obj->desc_supplier);
+		if ($noted !== '') {
+			// The row names the real number: only that one counts, whatever "ref_fourn" holds.
+			if (mb_strtolower($noted, 'UTF-8') === mb_strtolower($ref, 'UTF-8')) $found[(int) $obj->fk_product] = true;
+		} elseif (mb_strtolower((string) $obj->ref_fourn, 'UTF-8') === mb_strtolower($ref, 'UTF-8')) {
+			$found[(int) $obj->fk_product] = true;
+		}
+	}
+	return array_keys($found);
+}
+
+/**
  * Propose a product for each invoice line. Tried in this order, first hit wins:
  *   1. Supplier ref in Dolibarr's supplier prices (product_fournisseur_price)
  *   2. Learned mapping by normalized label
@@ -1136,8 +1166,10 @@ function auvorechnungsimport_match_lines($db, $fkSoc, $lines)
 		}
 		if ($conditions) {
 			$sql = "SELECT m.key_type, m.match_key, m.fk_product FROM ".MAIN_DB_PREFIX."auvorechnungsimport_linemap as m";
-			$sql .= " INNER JOIN ".MAIN_DB_PREFIX."product as p ON p.rowid = m.fk_product";
+			// LEFT JOIN: the marker of a supplier ref shared by several articles (fk_product = 0) has no product and must be seen.
+			$sql .= " LEFT JOIN ".MAIN_DB_PREFIX."product as p ON p.rowid = m.fk_product";
 			$sql .= " WHERE m.fk_soc = ".((int) $fkSoc)." AND (".implode(' OR ', $conditions).")";
+			$sql .= " AND (p.rowid IS NOT NULL OR (m.key_type = 'ref' AND m.fk_product = 0))";
 			$sql .= " AND m.entity IN (".getEntity('auvorechnungsimport').")";
 			$resql = $db->query($sql);
 			if ($resql) {
@@ -1179,22 +1211,40 @@ function auvorechnungsimport_match_lines($db, $fkSoc, $lines)
 		$ref = trim((string) ($line['ref_supplier'] ?? ''));
 		$keys = auvorechnungsimport_line_keys($line);
 
+		// One supplier article number can stand for several articles (recurring invoices: same number, other description).
+		// Then the description learned for the line decides; without a unique answer nothing is proposed.
+		$refHold = false;
 		if ($fkSoc > 0 && $ref !== '') {
-			$sql = "SELECT DISTINCT pfp.fk_product FROM ".MAIN_DB_PREFIX."product_fournisseur_price as pfp";
-			$sql .= " INNER JOIN ".MAIN_DB_PREFIX."product as p ON p.rowid = pfp.fk_product";
-			$sql .= " WHERE pfp.fk_soc = ".((int) $fkSoc)." AND pfp.ref_fourn = '".$db->escape($ref)."'";
-			$sql .= " AND pfp.entity IN (".getEntity('productsupplierprice').")";
-			$fkProduct = $uniqueProduct($sql);
-			$source = 'supplier_price';
+			$byRef = auvorechnungsimport_products_by_supplier_ref($db, $fkSoc, $ref);
+			$refMarked = ($learnedMappings['ref'][$learnedKey($keys['ref'] ?? '')] ?? null) === 0;
+			$byLabel = isset($keys['label']) ? (int) ($learnedMappings['label'][$learnedKey($keys['label'])] ?? 0) : 0;
+			// A variant family (parent and variants carry one model number) is not a shared number: the variant resolution below
+			// handles it, as before.
+			// Only when every article carrying the number belongs to one family (the parent or one of its variants): an
+			// independent article with the same number is a shared number.
+			$family = false;
+			if (isModEnabled('variants') && $byRef) {
+				$parents = array();
+				foreach ($byRef as $candidate) {
+					$parents[] = !empty(auvorechnungsimport_variant_combinations($db, $candidate)) ? (int) $candidate : auvorechnungsimport_variant_parent_of($db, $candidate);
+				}
+				$family = count(array_unique($parents)) === 1 && $parents[0] > 0;
+			}
+			$decision = $family
+				? array('product' => count($byRef) === 1 ? (int) $byRef[0] : 0, 'hold' => false)
+				: auvorechnungsimport_pick_by_supplier_ref($byRef, $byLabel, $refMarked);
+			$fkProduct = $decision['product'];
+			$refHold = $decision['hold'];
+			$source = ($fkProduct && !$family && (count($byRef) > 1 || $refMarked)) ? 'learned_label' : 'supplier_price';
 		}
 
 		// A supplier price kept on a variant parent (one price for all variants):
 		// never book the parent itself, resolve the variant from the label below.
 		$variantParent = 0;
-		if ($fkProduct && isModEnabled('variants') && !empty(auvorechnungsimport_variant_combinations($db, $fkProduct))) {
+		if ($fkProduct && $source !== 'learned_label' && isModEnabled('variants') && !empty(auvorechnungsimport_variant_combinations($db, $fkProduct))) {
 			$variantParent = $fkProduct;
 			$fkProduct = 0;
-		} elseif ($fkProduct && isModEnabled('variants') && ($parentOfHit = auvorechnungsimport_variant_parent_of($db, $fkProduct))) {
+		} elseif ($fkProduct && $source !== 'learned_label' && isModEnabled('variants') && ($parentOfHit = auvorechnungsimport_variant_parent_of($db, $fkProduct))) {
 			// Hit on a variant via a supplier ref that may stand for the whole model
 			// (e.g. stored there by "update purchase prices"): if the label clearly
 			// names another variant of the same parent, the label wins. A unique,
@@ -1209,7 +1259,7 @@ function auvorechnungsimport_match_lines($db, $fkSoc, $lines)
 		// Learned label first (exact, per variant), then variant resolution, then
 		// the learned supplier ref (which is ambiguous for multi-variant refs).
 		$learnKeys = $keys;
-		if (!$fkProduct && $fkSoc > 0 && isset($learnKeys['label'])) {
+		if (!$fkProduct && !$refHold && $fkSoc > 0 && isset($learnKeys['label'])) {
 			$fkProduct = (int) ($learnedMappings['label'][$learnedKey($learnKeys['label'])] ?? 0);
 			$source = 'learned_label';
 		}
@@ -1227,7 +1277,7 @@ function auvorechnungsimport_match_lines($db, $fkSoc, $lines)
 
 		// Not when the line is known to be some variant of a parent: the ref then
 		// stands for all its variants, and the learned one would be a guess.
-		if (!$fkProduct && $fkSoc > 0 && !$variantParent) {
+		if (!$fkProduct && !$refHold && $fkSoc > 0 && !$variantParent) {
 			foreach ($learnKeys as $keyType => $matchKey) {
 				$fkProduct = (int) ($learnedMappings[$keyType][$learnedKey($matchKey)] ?? 0);
 				if ($fkProduct) {
@@ -1264,7 +1314,7 @@ function auvorechnungsimport_match_lines($db, $fkSoc, $lines)
 			$source = 'buyer_ref';
 		}
 
-		if (!$fkProduct && $ref !== '') {
+		if (!$fkProduct && $ref !== '' && !$refHold) {
 			$sql = "SELECT rowid as fk_product FROM ".MAIN_DB_PREFIX."product";
 			$sql .= " WHERE ref = '".$db->escape($ref)."'";
 			$sql .= " AND entity IN (".getEntity('product').")";
@@ -1272,7 +1322,7 @@ function auvorechnungsimport_match_lines($db, $fkSoc, $lines)
 			$source = 'suggest_ref';
 		}
 
-		if (!$fkProduct && !empty($line['label'])) {
+		if (!$fkProduct && !$refHold && !empty($line['label'])) {
 			$sql = "SELECT rowid as fk_product FROM ".MAIN_DB_PREFIX."product";
 			$sql .= " WHERE UPPER(label) = '".$db->escape(mb_strtoupper(trim($line['label']), 'UTF-8'))."'";
 			$sql .= " AND entity IN (".getEntity('product').")";
@@ -1509,6 +1559,9 @@ function auvorechnungsimport_update_buyprice($db, $user, $fkSoc, $fkProduct, $li
 		// ref_fourn is mandatory on a supplier price row in Dolibarr.
 		$refFourn = $pf->ref;
 	}
+	// The row could not keep the number of the invoice (shared with another article, or a variant): note it in the supplier
+	// description, so it stays traceable and a replacement is never mistaken for a real supplier number (see the matching).
+	$descFourn = auvorechnungsimport_supplier_ref_note_apply($descFourn, trim((string) ($line['ref_supplier'] ?? '')), $refFourn);
 
 	$vatRate = isset($line['vat_rate']) && $line['vat_rate'] !== null ? (float) $line['vat_rate'] : (float) $pf->tva_tx;
 

@@ -200,3 +200,82 @@ function auvorechnungsimport_should_write_buyprice($updateSetting, $createdHere,
 	}
 	return $updateSetting || $createdHere || $reusesCreated;
 }
+
+/** Marker in the supplier description of a price row: names the supplier article number of the invoice (see below). */
+if (!defined('AUVORECHNUNGSIMPORT_SUPPLIER_REF_NOTE')) define('AUVORECHNUNGSIMPORT_SUPPLIER_REF_NOTE', 'Supplier item no. on invoice: ');
+
+/**
+ * The supplier article number a price row names in its description, '' if it names none. Dolibarr keeps every supplier
+ * article number once per supplier and quantity, so an article that shares the number of another one (same number, other
+ * description) cannot carry it in the field "ref_fourn"; the module writes it here instead.
+ *
+ * @param string $description Supplier description (desc_supplier) of a price row
+ * @return string
+ */
+function auvorechnungsimport_supplier_ref_from_note($description)
+{
+	$pattern = '/'.preg_quote(AUVORECHNUNGSIMPORT_SUPPLIER_REF_NOTE, '/').'([^\r\n]*)/u';
+	return preg_match($pattern, (string) $description, $m) ? trim($m[1]) : '';
+}
+
+/**
+ * The supplier description of a price row with the real supplier article number of the invoice noted, when the row could not
+ * keep it in "ref_fourn" (it holds a replacement, for example the internal reference). Other text of the description stays; an
+ * older note is replaced; when the row carries the number itself the note goes.
+ *
+ * @param string $description  Current supplier description of the row ('' for a new row)
+ * @param string $invoiceRef   Supplier article number on the invoice line
+ * @param string $storedRef    What the row carries in "ref_fourn"
+ * @return string
+ */
+function auvorechnungsimport_supplier_ref_note_apply($description, $invoiceRef, $storedRef)
+{
+	$description = (string) $description;
+	$invoiceRef = trim((string) $invoiceRef);
+	if ($invoiceRef === '') {
+		return $description; // a line without a number says nothing about the note
+	}
+	$hasNote = strpos($description, AUVORECHNUNGSIMPORT_SUPPLIER_REF_NOTE) !== false;
+	$same = mb_strtolower($invoiceRef, 'UTF-8') === mb_strtolower(trim((string) $storedRef), 'UTF-8');
+	if (!$hasNote && $same) {
+		return $description;
+	}
+	// The note is the last part of its line and runs to the end of it, so a number may contain a semicolon.
+	$clean = $hasNote ? preg_replace('/\s*;?\s*'.preg_quote(AUVORECHNUNGSIMPORT_SUPPLIER_REF_NOTE, '/').'[^\r\n]*/u', '', $description) : $description;
+	if ($clean === null) {
+		return $description; // not valid UTF-8: leave the description as it is
+	}
+	$clean = $hasNote ? trim($clean, " ;\t") : $clean;
+	if ($same) {
+		return $clean;
+	}
+	return ($clean !== '' ? $clean.'; ' : '').AUVORECHNUNGSIMPORT_SUPPLIER_REF_NOTE.$invoiceRef;
+}
+
+/**
+ * Which article a line belongs to when it carries a supplier article number:
+ *  - The number is shared (several articles carry it, or it was learned for several): only the description learned for the line
+ *    decides; without one nothing is proposed.
+ *  - The number is unique and the learned description agrees or there is none: that article.
+ *  - The number is unique but the learned description names another article: a contradiction, left to the user (no proposal).
+ * 'hold' tells the caller not to look further with the learned description, the learned number or the weak suggestions by
+ * reference or label (they would lift the doubt again); barcode, buyer article number and variant resolution stay allowed.
+ *
+ * @param int[] $byRef         Articles whose price rows carry the number (real number, not a replacement), distinct
+ * @param int   $byLabel       Article learned for the description of the line (0 = none)
+ * @param bool  $markedShared  The number was learned for more than one article
+ * @return array{product:int,hold:bool} product 0 = no proposal
+ */
+function auvorechnungsimport_pick_by_supplier_ref(array $byRef, $byLabel, $markedShared)
+{
+	$byRef = array_values(array_unique(array_map('intval', $byRef)));
+	$byLabel = (int) $byLabel;
+	if (count($byRef) > 1 || $markedShared) {
+		return array('product' => $byLabel > 0 ? $byLabel : 0, 'hold' => true);
+	}
+	if (count($byRef) === 1) {
+		$agrees = $byLabel === 0 || $byLabel === $byRef[0];
+		return array('product' => $agrees ? $byRef[0] : 0, 'hold' => !$agrees);
+	}
+	return array('product' => 0, 'hold' => false);
+}
