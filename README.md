@@ -715,7 +715,7 @@ jedes Modul bleibt einzeln installier- und entfernbar.
 
 ## Changelog
 
-### 1.2.0 (in Arbeit)
+### 1.2.0 — Belege per E-Mail, Datenschutz für Mitarbeiter, Dolibarr 25 (Januar 2027)
 
 - Neu: Mitarbeiter können unter „Meine Belege“ einen eigenen, offenen Beleg selbst löschen (#49), auch ohne das Recht „Importe bearbeiten“. Gilt nur für Belege, die sie selbst hochgeladen haben oder die der E-Mail-Kollektor ihnen direkt zugestellt hat; von der Buchhaltung weitergeleitete Belege werden zurückgegeben. Einstellung `AUVORECHNUNGSIMPORT_EXPENSE_OWN_DELETE` (Standard: aus). Belege von vor dem Einschalten bleiben bei der Buchhaltung. Kein Löschprotokoll, REST-API unverändert.
 - Neu: Mitarbeiter können unter „Meine Belege“ abschalten, dass der E-Mail-Kollektor Belege aus Mails an ihre Adresse übernimmt (Datenschutz, #49). Zum Abschalten bestätigen sie, dass sie betriebsrelevante Belege selbst hochladen müssen. Eine Mail, deren Empfänger (An-Feld) ein Mitarbeiter ist, der abgewählt hat, wird nicht übernommen, auch keine Lieferantenrechnung an ihn; was er selbst an den Kollektor sendet, wird weiter übernommen. Kann die Wahl nicht gelesen werden, bleibt die Mail für den nächsten Lauf liegen; der Kollektor behandelt sie wie jede andere Mail (zum Beispiel Verschieben in den Zielordner). Gespeichert wird die Wahl als Benutzerparameter mit dem Zeitpunkt der Bestätigung.
