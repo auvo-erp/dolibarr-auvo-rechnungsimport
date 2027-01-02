@@ -223,6 +223,25 @@ check(parse("Muster Autotechnik Bergdorfer Mühlenweg 25—27 12345 Hamburg\n")[
 check(parse("Netto 325,58 MwSt 61,86 Rechnungssumme 387,44 EUR\n")['amount_ttc'] === 387.44, '"Rechnungssumme" is a gross total label');
 check(parse("Hotel Beispielhof . Teststr. 28 . 12345 Musterstadt\nRechnung\n")['supplier_name'] === 'Hotel Beispielhof', 'a dot with blanks around it separates a sender line');
 check(parse("Hotel Beispielhof . Teststr. 28 . 12345 Musterstadt\nRechnung\n")['supplier_address']['line1'] === 'Teststr. 28', 'the dot of an abbreviated street name is no separator');
+// Second review round: labels with a net qualifier, unit prices, sender guards, net total evidence, amounts without thousands separator
+check(parse("Rechnungssumme netto 100,00 EUR\nUSt 19,00 EUR\nZahlbetrag 119,00 EUR\n")['amount_ttc'] === 119.0, 'a net qualifier after "Rechnungssumme" makes it no gross label');
+check(parse("Bruttopreis je Stück 59,50 EUR\nGesamt 119,00 EUR\n")['amount_ttc'] === 119.0, 'a unit price is no gross total, the "Gesamt" row is');
+check(parse("Bruttopreis 59,50 EUR\nSumme 100,00 19,00 119,00\n")['amount_ttc'] === 119.0, 'a sum row net + VAT = gross wins over a weak gross price');
+check(parse("Alpha GmbH\nMax Müller, Hauptstr. 1, 12345 Berlin\n")['supplier_name'] === 'Alpha GmbH', 'a comma line of a person does not replace the company with a legal form');
+check(parse("Alpha GmbH\nLieferadresse . Hauptstr. 1 . 12345 Berlin\n")['supplier_name'] === 'Alpha GmbH', '"Lieferadresse" is no sender name');
+check(parse("Alpha GmbH\nRechnung an . Hauptstraße 2 . 12345 Berlin\n")['supplier_name'] === 'Alpha GmbH', '"Rechnung an" is no sender name');
+check(parse("Zwischensumme 110,00\nRabatt 10,00\nMwSt 19,00\nZahlbetrag 119,00\n")['amount_ht'] === null, 'a subtotal before a discount is no net total: net + VAT does not give the gross');
+check(parse("Zwischensumme 100,00\nMwSt 19,00\nZahlbetrag 119,00\n")['amount_ht'] === 100.0, 'a subtotal that fits net + VAT = gross is the net total');
+check(parse("Rechnungssumme 1190,00 EUR\n")['amount_ttc'] === 1190.0, 'a four-digit amount without thousands separator');
+check(parse("Gesamtbetrag 12345,67 EUR\n")['amount_ttc'] === 12345.67, 'a five-digit amount without thousands separator');
+check(parse("Gesamtbetrag 15.05.2026 1190,00\n")['amount_ttc'] === 1190.0, 'a date in front of an amount without thousands separator is skipped');
+check(parse("Rechnungssumme: netto 100,00\nZahlbetrag 119,00\n")['amount_ttc'] === 119.0, 'a colon between "Rechnungssumme" and "netto" does not hide the net qualifier');
+check(parse("Bruttopreis 59,50 EUR\nGesamt 119,00 EUR\n")['amount_ttc'] === 119.0, 'a "Gesamt" row wins over a plain "Bruttopreis"');
+check(parse("Alpha GmbH\nMax Müller . Hauptstr. 1 . 12345 Berlin\n")['supplier_name'] === 'Alpha GmbH', 'a dot-separated line of a person does not replace the company with a legal form');
+check(parse("Reiseziel: Beispiel AG Logistik\nHotel Beispielhof, Teststr. 28, 12345 Musterstadt\n")['supplier_name'] === 'Hotel Beispielhof', 'a legal form behind a label ("Reiseziel:") does not replace a sender line');
+check(parse("Alpha2 GmbH\nMax Müller . Hauptstr. 1 . 12345 Berlin\n")['supplier_name'] === 'Alpha2 GmbH', 'a company name with a digit is still a company above a person line');
+check(parse("50Hertz Transmission GmbH\nMax Müller, Hauptstr. 1, 12345 Berlin\n")['supplier_name'] === '50Hertz Transmission GmbH', 'a company name that starts with digits is still a company');
+check(parse("1&1 Telecom GmbH\nMax Müller . Hauptstr. 1 . 12345 Berlin\n")['supplier_name'] === '1&1 Telecom GmbH', '"1&1" is still a company');
 check(strpos(parse("jemand@example.com\nAcme Hosting\nInvoice 2026-1\n")['supplier_name'], '@') === false, 'an e-mail address is no supplier name');
 check(parse("Rechnung IN2611-0077\nAcme Hosting\nNr. 5\n")['supplier_name'] === 'Acme Hosting', 'a document title is no supplier name');
 check(is_array(parse("Rechnung\n\xE4\xF6\xFC Gesamt 1,00\n")), 'text that is not valid UTF-8 does not break the header parse');
