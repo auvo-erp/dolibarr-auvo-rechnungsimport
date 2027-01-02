@@ -556,7 +556,7 @@ function auvorechnungsimport_parse_fields($text)
 	// Parse this for the address, but retain a separate legal-form name candidate:
 	// some layouts abbreviate or clip the name in the compact sender line.
 	// A five-digit postcode is not reliable evidence of the country, so do not set one here.
-	$separator = '(?:\s+-\s+|[\x{00B7}\x{2013}\x{2022}\x{25CF}\x{F0B7}\x{F0DF}\x{F09F}|])';
+	$separator = '(?:\s+-\s+|\s+\.\s+|[\x{00B7}\x{2013}\x{2022}\x{25CF}\x{F0B7}\x{F0DF}\x{F09F}|])';
 	$streetOrBox = '(?:Postfach\s+[\p{L}\d][\p{L}\d \/-]*|P\.?\s*O\.?\s*Box\s*[\p{L}\d][\p{L}\d \/-]*|.+?\s+\d+\s*[a-zA-Z]?(?:\s*[-\/]\s*\d+\s*[a-zA-Z]?)?)';
 	$senderPattern = '/^\s*(?<name>.+?)\s*'.$separator.'\s*(?<address>'.$streetOrBox.')\s*'.$separator.'\s*(?:(?<country>(?-i:[A-Z]{2}))[ -])?(?<postcode>\d{5})\s+(?<city>.+?)\s*$/iu';
 	$senderNameQualifiers = array('Firmensitz:', 'Filiale:');

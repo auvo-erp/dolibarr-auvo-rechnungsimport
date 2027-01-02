@@ -170,7 +170,7 @@ unset($conf->global->MAIN_INFO_TVAINTRA);
 // Supplier name: the own company (name of the company data or an alias) is the recipient, a legal form alone is no name
 $conf->global->MAIN_INFO_SOCIETE_NOM = 'OWN GmbH';
 $conf->global->AUVORECHNUNGSIMPORT_OWN_COMPANY_ALIASES = 'OWN';
-check(parse("Hotel Am Wartturm\nOWN GmbH\nAlter Bahnhof 3\n12345 Hamburg\nRechnung Nr. 2026-1\n")['supplier_name'] === 'Hotel Am Wartturm', 'the own company with a legal form is not the supplier');
+check(parse("Hotel Beispielhof\nOWN GmbH\nAlter Bahnhof 3\n12345 Hamburg\nRechnung Nr. 2026-1\n")['supplier_name'] === 'Hotel Beispielhof', 'the own company with a legal form is not the supplier');
 check(parse("Muster Beratung | Weg 1 | 12345 Stadt\nOWN GmbH\nAlter Bahnhof 3\n")['supplier_name'] === 'Muster Beratung', 'a sender line is used, the own company below it is not');
 check(parse("OWN GmbH, Alter Weg 1, 12345 Stadt\nK1consult\nRechnung Nr. 2026-1\n")['supplier_name'] === 'K1consult', 'an own-company sender line is skipped');
 check(parse("Firmenname:\nMuster Kunde\nGmbH\n")['supplier_name'] !== 'GmbH', 'a legal form alone on a line is no supplier name');
@@ -221,6 +221,8 @@ check(parse("Muster GmbH | Weg 5 | zu 12345 Stadt\n")['supplier_country'] === ''
 check(parse("Muster GmbH | Weg 5 | DE 12345 Stadt\n")['supplier_country'] === 'DE', 'an upper-case country code in front of the postcode is taken');
 check(parse("Muster Autotechnik Bergdorfer Mühlenweg 25—27 12345 Hamburg\n")['supplier_address']['line1'] === 'Bergdorfer Mühlenweg 25—27', 'OCR reads the hyphen of a house number range as a dash');
 check(parse("Netto 325,58 MwSt 61,86 Rechnungssumme 387,44 EUR\n")['amount_ttc'] === 387.44, '"Rechnungssumme" is a gross total label');
+check(parse("Hotel Beispielhof . Teststr. 28 . 12345 Musterstadt\nRechnung\n")['supplier_name'] === 'Hotel Beispielhof', 'a dot with blanks around it separates a sender line');
+check(parse("Hotel Beispielhof . Teststr. 28 . 12345 Musterstadt\nRechnung\n")['supplier_address']['line1'] === 'Teststr. 28', 'the dot of an abbreviated street name is no separator');
 check(strpos(parse("jemand@example.com\nAcme Hosting\nInvoice 2026-1\n")['supplier_name'], '@') === false, 'an e-mail address is no supplier name');
 check(parse("Rechnung IN2611-0077\nAcme Hosting\nNr. 5\n")['supplier_name'] === 'Acme Hosting', 'a document title is no supplier name');
 check(is_array(parse("Rechnung\n\xE4\xF6\xFC Gesamt 1,00\n")), 'text that is not valid UTF-8 does not break the header parse');
