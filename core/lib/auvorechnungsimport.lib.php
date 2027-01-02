@@ -294,6 +294,72 @@ function auvorechnungsimport_extract_ocr($pdfpath, $langs = 'deu+fra+eng', $maxP
 }
 
 /**
+ * Gross total from weaker labels, tried only when none of the strong total labels matched: "Gesamt Brutto" (amount on the
+ * same or the next line), "Gesamt EUR inkl. MwSt.", a gross price label, "Gesamt" as a row of its own, or a sum row whose
+ * three amounts are net, VAT and gross (net + VAT = gross). The last hit wins, because totals stand at the end.
+ *
+ * @param string $text
+ * @param string $amountToken Regex of one amount
+ * @return ?float
+ */
+function auvorechnungsimport_weak_gross_total($text, $amountToken)
+{
+	// "Gesamt Brutto", "Gesamt EUR inkl. MwSt.", "Bruttorechnungspreis": the amount follows on the same line, or stands alone on the next one.
+	$label = '(?:Gesamt(?:betrag)?[ \t]+Brutto|Gesamt(?:betrag)?[ \t]+(?:EUR[ \t]+|€[ \t]+)?inkl\.?[ \t]*(?:MwSt|USt)\.?|Brutto(?:rechnungs)?(?:preis|betrag))';
+	if (preg_match_all('/'.$label.'(?:[^\d\n]{0,200}('.$amountToken.')|[ \t]*\n[ \t]*('.$amountToken.')[ \t]*(?:€|EUR)?[ \t]*(?:\n|$))/iu', $text, $all, PREG_SET_ORDER) && !empty($all)) {
+		// Item rows can carry "Bruttopreis" too: the total is the largest of the hits.
+		$best = null;
+		foreach ($all as $hit) {
+			$v = auvorechnungsimport_parse_amount($hit[1] !== '' ? $hit[1] : ($hit[2] ?? ''));
+			if ($v !== null && ($best === null || $v > $best)) $best = $v;
+		}
+		if ($best !== null) {
+			return $best;
+		}
+	}
+	// "GESAMT 7.461,30 €" as a row of its own; a row with several amounts (a VAT table) is left to the sum-row rule below.
+	$single = null;
+	foreach (preg_split('/\r\n|\r|\n/', $text) as $row) {
+		if (preg_match('/^[ \t]*Gesamt[ \t:]*(?:EUR|€)?[ \t]*('.$amountToken.')[ \t]*(?:EUR|€)?[ \t]*$/iu', $row, $gm)) {
+			$single = auvorechnungsimport_parse_amount($gm[1]);
+		}
+	}
+	if ($single !== null) {
+		return $single;
+	}
+	$hit = null;
+	foreach (preg_split('/\r\n|\r|\n/', $text) as $row) {
+		if (!preg_match('/^[ \t]*(?:Summe|Gesamt)\b/iu', $row) || !preg_match_all('/'.$amountToken.'/u', $row, $a) || count($a[0]) < 3) continue;
+		$v = array_map('auvorechnungsimport_parse_amount', $a[0]);
+		for ($i = 0; $i + 2 < count($v); $i++) {
+			if ($v[$i] !== null && $v[$i + 1] !== null && $v[$i + 2] !== null && $v[$i + 2] > 0 && abs($v[$i] + $v[$i + 1] - $v[$i + 2]) < 0.015) $hit = $v[$i + 2];
+		}
+	}
+	return $hit;
+}
+
+/**
+ * Net total from a sum row that carries no "netto" word ("Summe 14.848,00", "ZW.-SUMME 6.270,00"). Taken only when it is
+ * plausible next to the gross total: the gross exceeds it by at most 20 percent, which covers German VAT rates.
+ *
+ * @param string $text
+ * @param string $amountToken Regex of one amount
+ * @param float $gross
+ * @return ?float
+ */
+function auvorechnungsimport_weak_net_total($text, $amountToken, $gross)
+{
+	$found = null;
+	if (preg_match_all('/^[ \t]*(?:Zw\.?[- ]?Summe|Summe|Zwischensumme)[ \t:]*(?:EUR|€)?[ \t]*('.$amountToken.')[ \t]*(?:EUR|€)?[ \t]*$/imu', $text, $all)) {
+		foreach ($all[1] as $token) {
+			$v = auvorechnungsimport_parse_amount($token);
+			if ($v !== null && $v > 0 && $gross > $v && $gross <= $v * 1.2 + 0.01) $found = $v;
+		}
+	}
+	return $found;
+}
+
+/**
  * Heuristic field extraction from plain text (digital layer or OCR output).
  *
  * @param string $text
@@ -338,9 +404,25 @@ function auvorechnungsimport_parse_fields($text)
 	// VAT ID (USt or Ust-ID)
 	$vatLabels = 'USt[.\s-]*Ident(?:ifikations)?[.\s-]*Nr\.?|USt-?IdNr\.?|UStIdNr\.?|Umsatzsteuer-?Identifikationsnummer|Umsatzsteuer-?ID(?:Nr\.?)?|Id[.\s]*-?Nr\.?|UID|VAT[ -]?(?:ID|No\.?|Reg(?:istration)?\.?\s*No\.?)?|TVA(?:\s*intracommunautaire)?|N°?\s*TVA';
 	$taxRefLabels = 'Steuernummer|Steuer-?Nr\.?|SIRET|SIREN';
-	if (preg_match('/(?:'.$vatLabels.')[ \t]*[:.]?[ \t]*([A-Z]{0,2}[ \t]?[0-9][0-9 \t\/]{3,18})/iu', $text, $m)) {
-		$candidate = auvorechnungsimport_normalize_vat(trim($m[1]));
-		if (preg_match('/\d{5,}/', $candidate)) $result['supplier_vat'] = $candidate;
+	// An invoice names several VAT IDs: the recipient's ("Ihre USt-IdNr.", "Kunden USt-IdNr.") and the own company's
+	// (when it is configured) are not the supplier's. "Unsere USt-IdNr." is the supplier's; otherwise the first remaining one wins.
+	$ownVatId = function_exists('getDolGlobalString') ? auvorechnungsimport_normalize_vat(getDolGlobalString('MAIN_INFO_TVAINTRA')) : '';
+	if (preg_match_all('/(?:'.$vatLabels.')[ \t]*[:.]?[ \t]*([A-Z]{0,2}[ \t]?[0-9][0-9 \t\/]{3,18})/iu', $text, $vatHits, PREG_SET_ORDER | PREG_OFFSET_CAPTURE)) {
+		$firstVat = '';
+		foreach ($vatHits as $hit) {
+			$candidate = auvorechnungsimport_normalize_vat(trim($hit[1][0]));
+			if (!preg_match('/\d{5,}/', $candidate)) continue;
+			$before = substr($text, 0, $hit[0][1]);
+			$context = substr($before, (int) strrpos($before, "\n"));
+			if ($ownVatId !== '' && $candidate === $ownVatId) continue;
+			if (preg_match('/(?:Ihre|Kunden|Kunde|Empf[aä]nger|Customer|Your|Auftraggeber)[ \t\-]*$/iu', $context)) continue;
+			if (preg_match('/(?:Unsere|Our)[ \t\-]*$/iu', $context)) {
+				$firstVat = $candidate;
+				break;
+			}
+			if ($firstVat === '') $firstVat = $candidate;
+		}
+		$result['supplier_vat'] = $firstVat;
 	}
 	if (preg_match('/(?:'.$taxRefLabels.')[ \t]*[:.]?[ \t]*([A-Z]{0,2}[ \t]?[0-9][0-9 \t\/]{3,18})/iu', $text, $m)) {
 		$candidate = trim(preg_replace('/\s+/', ' ', $m[1]));
@@ -379,8 +461,11 @@ function auvorechnungsimport_parse_fields($text)
 		$result['customer_number'] = trim($m[1], " \t.");
 	}
 
-	// Date: dd.mm.yyyy, dd/mm/yyyy, or yyyy-mm-dd - take the first plausible one.
-	if (preg_match('/\b(\d{1,2})[.\/](\d{1,2})[.\/](\d{4})\b/', $text, $m)) {
+	// Date: dd.mm.yyyy, dd/mm/yyyy, or yyyy-mm-dd. A date right after "Rechnungsdatum" wins over the first date of the text
+	// (a service period is often printed before it); otherwise the first plausible one.
+	if (preg_match('/(?:Rechnungs-?datum|Belegdatum|Datum\s+der\s+Rechnung|Invoice\s+date|Date\s+de\s+(?:la\s+)?facture)[^\d\n]{0,60}(\d{1,2})[.\/](\d{1,2})[.\/](\d{4})\b/iu', $text, $m) && checkdate((int) $m[2], (int) $m[1], (int) $m[3])) {
+		$result['invoice_date'] = sprintf('%04d-%02d-%02d', (int) $m[3], (int) $m[2], (int) $m[1]);
+	} elseif (preg_match('/\b(\d{1,2})[.\/](\d{1,2})[.\/](\d{4})\b/', $text, $m)) {
 		$result['invoice_date'] = sprintf('%04d-%02d-%02d', (int) $m[3], (int) $m[2], (int) $m[1]);
 	} elseif (preg_match('/\b(\d{4})-(\d{2})-(\d{2})\b/', $text, $m)) {
 		$result['invoice_date'] = $m[0];
@@ -399,11 +484,18 @@ function auvorechnungsimport_parse_fields($text)
 		if (empty($result['invoice_date']) || $dueDate >= $result['invoice_date']) $result['due_date'] = $dueDate;
 	}
 
-	$amountToken = '[0-9]{1,3}(?:[.\s][0-9]{3})*(?:[,.][0-9]{2}|[,.]\s*[-–—]{1,2})';
+	// The lookahead keeps "15.05" of a date "15.05.2026" from being read as an amount.
+	$amountToken = '[0-9]{1,3}(?:[.\s][0-9]{3})*(?:[,.][0-9]{2}(?!\.[0-9])|[,.]\s*[-–—]{1,2})';
 	// Total amount labels can be separated from the amount by a currency name
 	// or wording such as "Betrag von".
-	if (preg_match('/(?:Gesamtbetrag|Gesamtpreis|Gesamtsumme|Bruttosumme|Summe\s*brutto|(?<!Netto)(?<!Netto[- ])Rechnungsbetrag|Rechnungswert|Rechnungsendbetrag|Bruttorechnungswert|Endbetrag|Endsumme|Zahlbetrag|Betrag\s+von|Zu\s*zahlen(?:der\s*Betrag)?|Total\s*TTC|Total\s*à\s*payer|Total\s*due|Montant\s*total)[^\d\n]{0,40}('.$amountToken.')/iu', $text, $m)) {
+	if (preg_match('/(?:Gesamtbetrag|Gesamtpreis|Gesamtsumme|Bruttosumme|Summe\s*brutto|(?<!Netto)(?<!Netto[- ])Rechnungsbetrag|Rechnungswert|Rechnungssumme|Rechnungsendbetrag|Bruttorechnungswert|Endbetrag|Endsumme|Zahlbetrag|Betrag\s+von|(?<!\p{L})Z?u\s*zahlen(?:der\s*Betrag)?|Total\s*TTC|Total\s*à\s*payer|Total\s*due|Montant\s*total)[^\d\n]{0,40}(?:\d{1,2}\.\d{1,2}\.\d{2,4}[^\d\n]{0,40})?('.$amountToken.')/iu', $text, $m)) {
 		$result['amount_ttc'] = auvorechnungsimport_parse_amount($m[1]);
+	} elseif (preg_match('/(?:(?<!Netto)(?<!Netto[- ])Rechnungsbetrag|Gesamtbetrag|Endbetrag)[^\d\n]{0,200}('.$amountToken.')/iu', $text, $m)) {
+		// Wide tables: a long gap, only for labels that cannot stand in running text.
+		$result['amount_ttc'] = auvorechnungsimport_parse_amount($m[1]);
+	}
+	if ($result['amount_ttc'] === null) {
+		$result['amount_ttc'] = auvorechnungsimport_weak_gross_total($text, $amountToken);
 	}
 	// Net total - only used to cross-check detected invoice lines.
 	if (preg_match('/(?:Netto[- ]?(?:Gesamtwert|Gesamtbetrag|betrag|summe|wert|Warenwert)|Nettosumme|Summe\s*netto|Gesamt\s*netto|Zwischensumme\s*\(\s*netto\s*\)|Warenwert(?!\s*\(\s*brutto\s*\))(?:\s*netto)?|Total\s*HT|Montant\s*HT|Net\s*(?:amount|total)|Subtotal|Netto(?=\s*:))[^\d\n]{0,40}?('.$amountToken.')/iu', $text, $m)) {
@@ -425,6 +517,9 @@ function auvorechnungsimport_parse_fields($text)
 		}
 		if ($vatBases) $result['amount_ht'] = round(array_sum($vatBases), 2);
 	}
+	if ($result['amount_ht'] === null && $result['amount_ttc'] !== null) {
+		$result['amount_ht'] = auvorechnungsimport_weak_net_total($text, $amountToken, (float) $result['amount_ttc']);
+	}
 	if (strpos($text, '€') !== false || preg_match('/\bEUR\b/i', $text)) {
 		$result['currency'] = 'EUR';
 	}
@@ -432,7 +527,7 @@ function auvorechnungsimport_parse_fields($text)
 	$result['payment_means_hint'] = auvorechnungsimport_payment_hint_from_text($text, auvorechnungsimport_payment_hint_terms());
 	// German IBANs are 22 characters. Normalize separators and keep the value
 	// only when its checksum is valid, so OCR noise does not trigger bank lookups.
-	if (preg_match('/\b(DE\s?\d{2}(?:[ \t]?\d){18})\b/iu', $text, $ibanMatch)) {
+	if (preg_match('/\b(DE\s?\d{2}(?:\s?\d){18})\b/iu', $text, $ibanMatch)) {
 		$iban = strtoupper(preg_replace('/\s+/', '', $ibanMatch[1]));
 		if (auvorechnungsimport_iban_mod97_valid($iban)) $result['iban'] = $iban;
 	}
@@ -461,14 +556,31 @@ function auvorechnungsimport_parse_fields($text)
 	// Parse this for the address, but retain a separate legal-form name candidate:
 	// some layouts abbreviate or clip the name in the compact sender line.
 	// A five-digit postcode is not reliable evidence of the country, so do not set one here.
-	$separator = '(?:\s+-\s+|[\x{2013}\x{2022}\x{25CF}\x{F0B7}\x{F0DF}\x{F09F}|])';
+	$separator = '(?:\s+-\s+|[\x{00B7}\x{2013}\x{2022}\x{25CF}\x{F0B7}\x{F0DF}\x{F09F}|])';
 	$streetOrBox = '(?:Postfach\s+[\p{L}\d][\p{L}\d \/-]*|P\.?\s*O\.?\s*Box\s*[\p{L}\d][\p{L}\d \/-]*|.+?\s+\d+\s*[a-zA-Z]?(?:\s*[-\/]\s*\d+\s*[a-zA-Z]?)?)';
-	$senderPattern = '/^\s*(?<name>.+?)\s*'.$separator.'\s*(?<address>'.$streetOrBox.')\s*'.$separator.'\s*(?<postcode>\d{5})\s+(?<city>.+?)\s*$/iu';
+	$senderPattern = '/^\s*(?<name>.+?)\s*'.$separator.'\s*(?<address>'.$streetOrBox.')\s*'.$separator.'\s*(?:(?<country>(?-i:[A-Z]{2}))[ -])?(?<postcode>\d{5})\s+(?<city>.+?)\s*$/iu';
 	$senderNameQualifiers = array('Firmensitz:', 'Filiale:');
 	$senderQualifierPattern = '/^\s*(?:'.implode('|', array_map('preg_quote', $senderNameQualifiers)).')\s*/iu';
 	$structuredSenderName = '';
-	foreach ($candidateLines as $line) {
-		if (preg_match($senderPattern, $line, $m)) {
+	// The own company is the recipient, never the supplier (Dolibarr's company data and the aliases of the setup page).
+	$isOwnName = function ($name) {
+		return function_exists('getDolGlobalString') && function_exists('auvorechnungsimport_is_own_company_supplier')
+			&& auvorechnungsimport_is_own_company_supplier(null, array('supplier_name' => (string) $name));
+	};
+	// A letterhead line with commas ("Erika Beispiel, Musterweg 1, 12345 Musterstadt") is tried only when no line with
+	// another separator was found, and only near the top of the document.
+	$commaSenderPattern = '/^\s*(?<name>[^,\d]+?)\s*,\s*(?<address>'.$streetOrBox.')\s*,\s*(?:(?<country>(?-i:[A-Z]{2}))[ -])?(?<postcode>\d{5})\s+(?<city>.+?)\s*$/iu';
+	// Name and address in one line without any separator ("Muster Autotechnik Bergdorfer Mühlenweg 25-27 12345 Hamburg"):
+	// split only where a street word (ending in -straße, -weg, -allee, ...) with a house number and a postcode follows. A
+	// capitalised word ending in -er right before it belongs to the street ("Bergdorfer Mühlenweg").
+	$streetWord = '(?:(?:\p{Lu}\p{L}*er\s+)?\p{Lu}\p{L}*(?:straße|strasse|str\.|weg|allee|platz|ring|damm|gasse|ufer|chaussee)|\p{Lu}\p{L}*\s+(?:Straße|Str\.|Weg|Allee|Platz))';
+	$plainSenderPattern = '/^\s*(?<name>.+?)\s+(?<address>'.$streetWord.'\s+\d+\s*[a-zA-Z]?(?:\s*[-–—\/]\s*\d+\s*[a-zA-Z]?)?)\s+(?:(?<country>(?-i:[A-Z]{2}))[ -])?(?<postcode>\d{5})\s+(?<city>\p{L}.*?)\s*$/u';
+	foreach (array($senderPattern, $commaSenderPattern, $plainSenderPattern) as $patternIndex => $pattern) {
+	foreach ($patternIndex === 0 ? $candidateLines : array_slice($candidateLines, 0, 12) as $line) {
+		if ($structuredSenderName !== '') break;
+		if (preg_match($pattern, $line, $m) && !$isOwnName($m['name'])) {
+			// The comma and the separator-less pattern are the loosest: no digits in the name, no salutation or document title; the separator-less one needs at least two words.
+			if ($patternIndex >= 1 && (preg_match('/\d|^(?:Rechnung|Gutschrift|Invoice|Frau|Herr|Herrn|Firma|Fa\.|Zu Händen|z\.\s?Hd\.|An)\b/iu', $m['name']) || ($patternIndex === 2 && !preg_match('/\S\s+\S/u', trim($m['name']))))) continue;
 			$structuredSenderName = trim(preg_replace($senderQualifierPattern, '', $m['name']));
 			// "Musterstadt, Deutschland": a trailing country that Dolibarr knows is not part of the town.
 			list($sellerTown, $sellerCountryCode) = auvorechnungsimport_split_city_country(trim($m['city']), auvorechnungsimport_known_country_names());
@@ -478,15 +590,23 @@ function auvorechnungsimport_parse_fields($text)
 				'city' => $sellerTown,
 			);
 			if ($sellerCountryCode !== '' && empty($result['supplier_country'])) $result['supplier_country'] = $sellerCountryCode;
+			// Country code in front of the postcode ("DE-10178 Berlin").
+			if (!empty($m['country']) && empty($result['supplier_country'])) $result['supplier_country'] = strtoupper($m['country']);
 			break;
 		}
 	}
+	}
 	$legalNameCandidate = '';
-	$legalFormPattern = '/\b(?:GmbH\s*&\s*Co\.?\s*KG|GmbH|AG|KGaA|KG|OHG|e\.?K\.?|UG(?:\s*\(haftungsbeschränkt\))?|SARL|SASU|SAS|SA|Ltd\.?|Inc\.?|LLC)\b/iu';
+	$legalFormPattern = '/\b(?:GmbH\s*&\s*Co\.?\s*KG|GmbH|AG|(?-i:SE)(?![-\d])|KGaA|KG|OHG|e\.?K\.?|UG(?:\s*\(haftungsbeschränkt\))?|SARL|SASU|SAS|SA|Ltd\.?|Inc\.?|LLC)\b/iu';
 	foreach ($candidateLines as $line) {
+		if (strpos($line, '@') !== false) continue; // an e-mail address ("info@firma-gmbh.de") is no company name
 		$nameLine = preg_replace($senderQualifierPattern, '', $line);
 		if (preg_match($legalFormPattern, $nameLine, $m, PREG_OFFSET_CAPTURE)) {
-			$legalNameCandidate = trim(substr($nameLine, 0, $m[0][1] + strlen($m[0][0])));
+			// A legal form alone ("GmbH" on a line of its own, the rest of the name wrapped) names no company.
+			if (!preg_match('/\p{L}/u', substr($nameLine, 0, $m[0][1]))) continue;
+			$candidate = trim(substr($nameLine, 0, $m[0][1] + strlen($m[0][0])));
+			if ($isOwnName($candidate)) continue;
+			$legalNameCandidate = $candidate;
 			break;
 		}
 	}
@@ -510,7 +630,12 @@ function auvorechnungsimport_parse_fields($text)
 		$result['supplier_name_confident'] = true;
 	}
 	if (empty($result['supplier_name']) && !empty($candidateLines)) {
-		$result['supplier_name'] = preg_replace($senderQualifierPattern, '', $candidateLines[0]);
+		foreach ($candidateLines as $line) {
+			if (strpos($line, '@') === false && !preg_match('/^(?:Rechnung|Gutschrift|Invoice|Receipt|Quittung|Beleg|Angebot|Mahnung)\b/iu', $line) && !$isOwnName($line) && !$isOwnName(preg_split('/\s*[,|·•;]\s*/u', $line)[0])) {
+				$result['supplier_name'] = preg_replace($senderQualifierPattern, '', $line);
+				break;
+			}
+		}
 	}
 
 	return $result;
@@ -850,6 +975,10 @@ function auvorechnungsimport_company_name_parts(string $name)
 	$name = strtr((string) $name, array('Ä' => 'Ae', 'Ö' => 'Oe', 'Ü' => 'Ue', 'ä' => 'ae', 'ö' => 'oe', 'ü' => 'ue', 'ß' => 'ss'));
 	$name = strtolower($name);
 	$name = preg_replace('/[^a-z0-9]+/', ' ', $name);
+	// OCR reads the letter O as the digit 0 ("0WN" for "OWN"): in a word that holds a letter, a 0 is folded to o on both sides of a comparison.
+	$name = preg_replace_callback('/[a-z0-9]+/', function ($m) {
+		return preg_match('/[a-z]/', $m[0]) ? str_replace('0', 'o', $m[0]) : $m[0];
+	}, $name);
 	$stop = array('e', 'v', 'ev', 'gmbh', 'ug', 'ag', 'kg', 'ohg', 'kgaa', 'ltd', 'inc', 'llc', 'sarl', 'sasu', 'sa', 'sv', 'fv', 'der', 'die', 'das', 'und', 'von', 'zu');
 	$tokens = array_filter(preg_split('/\s+/', trim($name)), function ($token) use ($stop) {
 		return $token !== '' && !ctype_digit($token) && !in_array($token, $stop, true);
@@ -1604,6 +1733,10 @@ function auvorechnungsimport_parse_number_token($token)
 	$token = trim($token);
 	$percent = substr($token, -1) === '%';
 	$token = rtrim($token, '%€');
+	// Swiss-style amounts "1.930,00.-": the ".-" after the decimals only closes the amount.
+	if (preg_match('/^(-?(?:\d{1,3}(?:\.\d{3})+|\d+),\d{2})\.-$/u', $token, $closed)) {
+		$token = $closed[1];
+	}
 	// German amounts like "625,-".
 	$wholeEuro = preg_match('/^-?(?:\d{1,3}(?:\.\d{3})+|\d+)[,.][ \t]*[-–—]{1,2}$/u', $token);
 	if ($wholeEuro) {
@@ -1743,6 +1876,22 @@ function auvorechnungsimport_parse_text_lines($text)
 			$match = array('q' => null, 'qty' => 1.0, 'p' => $ti, 't' => $ti, 'discount' => 0);
 		}
 
+		// A unit price without decimals in running text ("17,5 Tage à Euro 840      14.700,00"): only with a unit or
+		// "à" word in the row, and only when quantity x price is the printed total to the cent.
+		if ($match === null && count($amountIdx) === 1 && $amountIdx[0] > 0 && !preg_match($skip, $row) && preg_match('/(?:^|\s)(?:Tage?|Std\.?|Stunden?|Stk\.?|St[üu]ck|à|a|x|Euro|EUR|€)(?:\s|$)/iu', $row)) {
+			$ti = $amountIdx[0];
+			foreach (array_reverse(array_keys($nums)) as $pi) {
+				if ($pi >= $ti || $pi < 1 || $nums[$pi]['percent'] || $nums[$pi]['decimals'] || $nums[$pi]['value'] <= 0 || !preg_match('/^(?:à|x|Euro|EUR|€)$/iu', $tokens[$pi - 1])) continue;
+				foreach (array_reverse(array_keys($nums)) as $qi) {
+					if ($qi >= $pi || $nums[$qi]['percent'] || $nums[$qi]['value'] <= 0) continue;
+					if (abs($nums[$qi]['value'] * $nums[$pi]['value'] - $nums[$ti]['value']) <= 0.011) {
+						$match = array('q' => $qi, 'qty' => $nums[$qi]['value'], 'p' => $pi, 't' => $ti, 'discount' => 0, 'price_words' => true);
+						break 2;
+					}
+				}
+			}
+		}
+
 		if ($match === null) {
 			// Continuation of the previous row: indented further than the row's own
 			// first column, no amounts, no "Label: value" (customs/HS code lines).
@@ -1818,6 +1967,9 @@ function auvorechnungsimport_parse_text_lines($text)
 			$ref = array_shift($labelTokens);
 		}
 		$label = trim(implode(' ', $labelTokens));
+		if (!empty($match['price_words'])) {
+			$label = trim(preg_replace('/(?:\s+(?:à|x|Euro|EUR|€))+$/iu', '', $label));
+		}
 		if (preg_match('/^\s*\d{1,3}\.\s+\S/u', $row)) {
 			// Telecom invoices can print a grouped connection number in the
 			// middle of the service label; it is not part of the item description.
@@ -1836,6 +1988,15 @@ function auvorechnungsimport_parse_text_lines($text)
 			}
 		}
 
+		// Unit word next to the quantity: hours and days are told apart ("12,75 Tage", "120,00 Std").
+		$unitCode = '';
+		foreach (array($match['q'] !== null ? $match['q'] + 1 : null, $match['p'] - 1) as $unitIdx) {
+			if ($unitIdx !== null && isset($tokens[$unitIdx]) && !isset($nums[$unitIdx])) {
+				if (preg_match('/^(?:std|std\.|stunden?|h)$/iu', $tokens[$unitIdx])) { $unitCode = 'HUR'; break; }
+				if (preg_match('/^(?:tage?|pt|tg\.?)$/iu', $tokens[$unitIdx])) { $unitCode = 'DAY'; break; }
+			}
+		}
+
 		$qty = (float) $match['qty'];
 		$price = $nums[$match['p']]['value'];
 		$total = $nums[$match['t']]['value'];
@@ -1850,7 +2011,7 @@ function auvorechnungsimport_parse_text_lines($text)
 			'gtin' => '',
 			'label' => $label !== '' ? $label : $ref,
 			'qty' => $qty,
-			'unit_code' => '',
+			'unit_code' => $unitCode,
 			'price' => $price,
 			'price_base' => 'HT',
 			'vat_rate' => $vat,
@@ -3606,6 +3767,8 @@ function auvorechnungsimport_supplier_details_from_fields($extracted)
 	list($sellerTown, $townCountryCode) = auvorechnungsimport_split_city_country((string) ($seller['town'] ?? $address['city'] ?? ''), auvorechnungsimport_known_country_names());
 	$sellerCountry = strtoupper(trim((string) ($seller['country'] ?? $address['country'] ?? $extracted['supplier_country'] ?? '')));
 	if ($sellerCountry === '') $sellerCountry = $townCountryCode;
+	// No country printed: the prefix of the VAT ID names it, if Dolibarr has that country.
+	if ($sellerCountry === '') $sellerCountry = auvorechnungsimport_country_from_vat((string) ($seller['vat'] ?? $extracted['supplier_vat'] ?? ''), array_values(auvorechnungsimport_known_country_names()));
 	return array(
 		'name' => trim((string) ($seller['name'] ?? $extracted['supplier_name'] ?? '')),
 		'vat' => trim((string) ($seller['vat'] ?? $extracted['supplier_vat'] ?? '')),
@@ -3624,6 +3787,23 @@ function auvorechnungsimport_supplier_details_from_fields($extracted)
 		// Supplier code for a new supplier: as entered on the review, else our customer number.
 		'code' => trim((string) ($extracted['supplier_code'] ?? $extracted['customer_number'] ?? '')),
 	);
+}
+
+/**
+ * Country code from the prefix of a VAT ID ("DE123456789" -> "DE"), only if it is one of the known country codes.
+ * Greece uses "EL" for "GR". No other country in the text, no guess beyond the prefix.
+ *
+ * @param string $vat
+ * @param string[] $knownCodes Active country codes (table c_country)
+ * @return string Country code or ''
+ */
+function auvorechnungsimport_country_from_vat($vat, array $knownCodes)
+{
+	if (!preg_match('/^\s*([A-Za-z]{2})[\s.-]*[0-9A-Za-z]{6,}/', (string) $vat, $m)) {
+		return '';
+	}
+	$code = strtoupper($m[1]) === 'EL' ? 'GR' : strtoupper($m[1]);
+	return in_array($code, $knownCodes, true) ? $code : '';
 }
 
 /**
