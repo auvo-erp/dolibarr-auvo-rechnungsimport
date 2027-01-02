@@ -146,4 +146,108 @@ foreach (array('Netto-Rechnungsbetrag 778,64', 'Netto Rechnungsbetrag 778,64', '
 	$p = parse($s."\n");
 	check(abs((float) $p['amount_ht'] - 778.64) < 0.005 && abs((float) $p['amount_ttc'] - 778.64) > 0.005, 'net total: '.$s);
 }
+// Gross and net totals with weaker labels (wide tables, "Gesamt" alone, VAT summary rows)
+check(parse('Rechnungsbetrag'.str_repeat(' ', 90)."17.669,12\n")['amount_ttc'] === 17669.12, 'a wide gap between label and gross total');
+check(parse("ZW.-SUMME 6.270,00 €\nMWST. 19 % 1.191,30 €\nGESAMT 7.461,30 €\n")['amount_ttc'] === 7461.3, '"GESAMT" as a row of its own is the gross total');
+check(parse("ZW.-SUMME 6.270,00 €\nMWST. 19 % 1.191,30 €\nGESAMT 7.461,30 €\n")['amount_ht'] === 6270.0, '"ZW.-SUMME" is the net total next to a plausible gross');
+check(parse("Gesamt Brutto\n254,36 EUR\n")['amount_ttc'] === 254.36, '"Gesamt Brutto" with the amount on the next line');
+check(parse("Summe  329,17 €  62,54 €  391,71 €\n")['amount_ttc'] === 391.71, 'sum row of net, VAT and gross');
+check(parse("Summe  2,00  2,38  2,00  0,38\n")['amount_ttc'] === null, 'a sum row that does not add up is left alone');
+check(parse("Summe 14.848,00\nzzgl. 19% MWST 2.821,12\nRechnungsbetrag 17.669,12\n")['amount_ht'] === 14848.0, '"Summe" alone is the net total next to a plausible gross');
+check(parse("Summe 5.000,00\nRechnungsbetrag 17.669,12\n")['amount_ht'] === null, 'a "Summe" far below the gross is not taken as net');
+check(parse("Nettoberechnungspreis:   100,00€\nBruttorechnungspreis   107,00€\n")['amount_ttc'] === 107.0, '"Bruttorechnungspreis" is the gross total');
+// VAT IDs: the recipient's and the own company's are not the supplier's
+check(parse("Hosting Beispiel GmbH\nIhre USt-IdNr.: DE111111111\nUnsere USt-IdNr.: DE222222222\n")['supplier_vat'] === 'DE222222222', '"Unsere" USt-IdNr. wins over "Ihre"');
+check(parse("Kunden USt-Idnr.: DE111111111\nSteuernr.: 040 225 51597   USt-IdNr.: DE222222222\n")['supplier_vat'] === 'DE222222222', '"Kunden USt-Idnr." is skipped');
+check(parse("Firma Muster  Ihre USt-IdNr: DE111111111\n...\nUSt-IdNr.:  DE222222222  BIC: X\n")['supplier_vat'] === 'DE222222222', '"Ihre USt-IdNr" in the recipient block is skipped');
+check(parse("USt-IdNr.: DE111111111\n")['supplier_vat'] === 'DE111111111', 'a single unlabelled USt-IdNr. is still the supplier\'s');
+check(parse("Ihre USt-IdNr.: DE111111111\n")['supplier_vat'] === '', 'only the recipient\'s number: no supplier number');
+$conf->global->MAIN_INFO_TVAINTRA = 'DE111111111';
+check(parse("USt-IdNr.: DE111111111\nBeispiel Hosting GmbH\nUSt-IdNr. DE222222222\n")['supplier_vat'] === 'DE222222222', 'the own USt-IdNr. is skipped');
+check(parse("USt-IdNr.: DE111111111\n")['supplier_vat'] === '', 'only the own USt-IdNr.: no supplier number');
+unset($conf->global->MAIN_INFO_TVAINTRA);
+
+// Supplier name: the own company (name of the company data or an alias) is the recipient, a legal form alone is no name
+$conf->global->MAIN_INFO_SOCIETE_NOM = 'OWN GmbH';
+$conf->global->AUVORECHNUNGSIMPORT_OWN_COMPANY_ALIASES = 'OWN';
+check(parse("Hotel Beispielhof\nOWN GmbH\nAlter Bahnhof 3\n12345 Hamburg\nRechnung Nr. 2026-1\n")['supplier_name'] === 'Hotel Beispielhof', 'the own company with a legal form is not the supplier');
+check(parse("Muster Beratung | Weg 1 | 12345 Stadt\nOWN GmbH\nAlter Bahnhof 3\n")['supplier_name'] === 'Muster Beratung', 'a sender line is used, the own company below it is not');
+check(parse("OWN GmbH, Alter Weg 1, 12345 Stadt\nK1consult\nRechnung Nr. 2026-1\n")['supplier_name'] === 'K1consult', 'an own-company sender line is skipped');
+check(parse("Firmenname:\nMuster Kunde\nGmbH\n")['supplier_name'] !== 'GmbH', 'a legal form alone on a line is no supplier name');
+check(parse("Beispiel Hosting SE · Testweg 57 · 56410 Musterstadt\nOWN GmbH\n")['supplier_name'] === 'Beispiel Hosting SE', 'a sender line with middle dots');
+check(parse("Erika Beispiel, Musterweg 1, 12345 Musterstadt\nMuster Kunde GmbH\nMusterstr. 3\n")['supplier_name'] === 'Erika Beispiel', 'a sender line with commas near the top (no legal form)');
+unset($conf->global->MAIN_INFO_SOCIETE_NOM, $conf->global->AUVORECHNUNGSIMPORT_OWN_COMPANY_ALIASES);
+// Invoice date after its label, IBAN over two lines
+check(parse("Leistungszeitraum: 01.10.2026 bis 31.10.2026\nRechnungsdatum: 05.11.2026\n")['invoice_date'] === '2026-11-05', '"Rechnungsdatum" wins over an earlier service period');
+check(parse("Rechnungsdatum\n05.11.2026\nLeistung 01.10.2026\n")['invoice_date'] === '2026-11-05', 'the first date is the fallback when the label has no date on its line');
+check(parse("IBAN: DE89 3704 0044\n0532 0130 00\n")['iban'] === 'DE89370400440532013000', 'an IBAN broken over two lines');
+check(parse("IBAN: DE89 3704 0044\n0532 0130 01\n")['iban'] === '', 'a broken IBAN with a wrong checksum is dropped');
+// Invoice lines: ".-" after decimals, a price without decimals, hours and days
+$l = auvorechnungsimport_parse_text_lines("1   KI-Entwicklung   96,5   20,00.-   1.930,00.-\n");
+check(count($l) === 1 && $l[0]['qty'] == 96.5 && $l[0]['price'] == 20.0 && $l[0]['total'] == 1930.0, 'amounts written as 1.930,00.-');
+$l = auvorechnungsimport_parse_text_lines("Beispiel 07/2026 17,5 Tage à Euro 840          14.700,00\n");
+check(count($l) === 1 && $l[0]['qty'] == 17.5 && $l[0]['price'] == 840.0 && $l[0]['total'] == 14700.0 && $l[0]['unit_code'] === 'DAY', 'a price without decimals in running text, days');
+check(count($l) === 1 && $l[0]['label'] === 'Beispiel 07/2026', 'the "à Euro" words are not part of the label');
+$l = auvorechnungsimport_parse_text_lines("Beratung Beispiel, Erika   12,75   Tage   840,00   10.710,00\nBeratung Beispiel, Max   120,00   Std   116,00   13.920,00\n");
+check(array_column($l, 'unit_code') === array('DAY', 'HUR'), 'days and hours are told apart');
+check(count(auvorechnungsimport_parse_text_lines("Musterstr. 12 3 Tage Hamburg 12345   12.345,00\n")) === 0, 'an address row with a large number is no line');
+check(count(auvorechnungsimport_parse_text_lines("Summe 17,5 Tage x 840   14.700,00\n")) === 0, 'a total row is no line');
+// Review findings: rows that must not be misread
+check(parse("Gesamt 329,17 € 62,54 € 391,71 €\n")['amount_ttc'] === 391.71, '"Gesamt" row of a VAT table: the gross of net + VAT = gross');
+check(parse("Gesamt 100,00 19,00 50,00\n")['amount_ttc'] === null, '"Gesamt" row with several amounts that do not add up is left alone');
+check(parse("Nettobetrag USt Bruttobetrag\n100,00 19,00 119,00\n")['amount_ttc'] === null, 'a column header "Bruttobetrag" does not take the first amount of the next row');
+check(parse("Zu zahlen ohne Abzug innerhalb von zehn Tagen, danach Verzugszinsen in Höhe von ".str_repeat('x ', 30)."5,00 EUR\n")['amount_ttc'] === null, 'a far amount after an ambiguous label is not the total');
+check(parse("Rechnungsnr. SE-2026-15\nHotel Beispiel GmbH\n")['supplier_name'] === 'Hotel Beispiel GmbH', '"SE" inside a reference is no legal form');
+$p = parse("Beispiel Mobility GmbH, Teststr. 32, DE-10178 Berlin\nRechnung\n");
+check($p['supplier_name'] === 'Beispiel Mobility GmbH' && $p['supplier_address']['postcode'] === '10178' && $p['supplier_address']['city'] === 'Berlin' && $p['supplier_country'] === 'DE', 'a country code in front of the postcode of the sender line');
+check(parse("Beispiel Mobility GmbH | Teststr. 32 | 10178 Berlin\n")['supplier_country'] === '', 'no country code printed: no country is taken');
+$p = parse("Muster Autotechnik Bergdorfer Mühlenweg 25-27 12345 Hamburg\nRechnung\n");
+check($p['supplier_name'] === 'Muster Autotechnik' && $p['supplier_address']['line1'] === 'Bergdorfer Mühlenweg 25-27' && $p['supplier_address']['postcode'] === '12345' && $p['supplier_address']['city'] === 'Hamburg', 'name and address in one line without a separator');
+check(parse("Muster Bau Hamburger Straße 12a 20095 Hamburg\n")['supplier_name'] === 'Muster Bau', 'separator-less sender line with a street name');
+check(parse("Frau Meier Hauptstraße 5 10115 Berlin\n")['supplier_address'] === array(), 'separator-less line starting with a salutation is no sender');
+check(parse("Rechnung Nr. 5 vom 3 Hauptstraße 5 10115 Berlin\n")['supplier_name'] === '', 'separator-less line with a document title and digits is no sender');
+// Country from the VAT ID prefix when no country is printed
+check(auvorechnungsimport_country_from_vat('DE123456789', array('DE', 'FR')) === 'DE', 'VAT ID prefix DE gives DE');
+check(auvorechnungsimport_country_from_vat('EL123456789', array('GR', 'DE')) === 'GR', 'Greek prefix EL gives GR');
+check(auvorechnungsimport_country_from_vat('FR12345678901', array('DE')) === '', 'a prefix of a country Dolibarr does not have gives nothing');
+check(auvorechnungsimport_country_from_vat('12345678901', array('DE')) === '' && auvorechnungsimport_country_from_vat('', array('DE')) === '', 'no prefix, no country');
+// Review findings: dates in totals, item rows with a gross price, recipient lines, country codes
+check(parse("Zu zahlen zur Fälligkeit am 15.05.2026 2.963,01\n")['amount_ttc'] === 2963.01, 'a date between label and amount is no amount');
+check(parse("u zahlen zur Fälligkeit am 15.05.2026 2.963,01\n")['amount_ttc'] === 2963.01, 'OCR lost the Z of "Zu zahlen"');
+check(parse("Zu zahlen bis 15.05.2026\n")['amount_ttc'] === null, 'a date alone is no total');
+check(parse("Schraube Bruttopreis 1,19\nBruttopreis 11,90\nBruttopreis pro Stück 0,99\n")['amount_ttc'] === 11.90, 'of several weak gross labels the largest amount is the total');
+check(parse("Herrn Max Mustermann, Musterweg 1, 12345 Musterstadt\nRechnung Nr. 1\n")['supplier_name'] !== 'Herrn Max Mustermann', 'a recipient line with commas and a salutation is no sender');
+check(parse("Muster GmbH | Weg 5 | zu 12345 Stadt\n")['supplier_country'] === '', 'lowercase words in front of the postcode are no country code');
+check(parse("Muster GmbH | Weg 5 | DE 12345 Stadt\n")['supplier_country'] === 'DE', 'an upper-case country code in front of the postcode is taken');
+check(parse("Muster Autotechnik Bergdorfer Mühlenweg 25—27 12345 Hamburg\n")['supplier_address']['line1'] === 'Bergdorfer Mühlenweg 25—27', 'OCR reads the hyphen of a house number range as a dash');
+check(parse("Netto 325,58 MwSt 61,86 Rechnungssumme 387,44 EUR\n")['amount_ttc'] === 387.44, '"Rechnungssumme" is a gross total label');
+check(parse("Hotel Beispielhof . Teststr. 28 . 12345 Musterstadt\nRechnung\n")['supplier_name'] === 'Hotel Beispielhof', 'a dot with blanks around it separates a sender line');
+check(parse("Hotel Beispielhof . Teststr. 28 . 12345 Musterstadt\nRechnung\n")['supplier_address']['line1'] === 'Teststr. 28', 'the dot of an abbreviated street name is no separator');
+// Second review round: labels with a net qualifier, unit prices, sender guards, net total evidence, amounts without thousands separator
+check(parse("Rechnungssumme netto 100,00 EUR\nUSt 19,00 EUR\nZahlbetrag 119,00 EUR\n")['amount_ttc'] === 119.0, 'a net qualifier after "Rechnungssumme" makes it no gross label');
+check(parse("Bruttopreis je Stück 59,50 EUR\nGesamt 119,00 EUR\n")['amount_ttc'] === 119.0, 'a unit price is no gross total, the "Gesamt" row is');
+check(parse("Bruttopreis 59,50 EUR\nSumme 100,00 19,00 119,00\n")['amount_ttc'] === 119.0, 'a sum row net + VAT = gross wins over a weak gross price');
+check(parse("Alpha GmbH\nMax Müller, Hauptstr. 1, 12345 Berlin\n")['supplier_name'] === 'Alpha GmbH', 'a comma line of a person does not replace the company with a legal form');
+check(parse("Alpha GmbH\nLieferadresse . Hauptstr. 1 . 12345 Berlin\n")['supplier_name'] === 'Alpha GmbH', '"Lieferadresse" is no sender name');
+check(parse("Alpha GmbH\nRechnung an . Hauptstraße 2 . 12345 Berlin\n")['supplier_name'] === 'Alpha GmbH', '"Rechnung an" is no sender name');
+check(parse("Zwischensumme 110,00\nRabatt 10,00\nMwSt 19,00\nZahlbetrag 119,00\n")['amount_ht'] === null, 'a subtotal before a discount is no net total: net + VAT does not give the gross');
+check(parse("Zwischensumme 100,00\nMwSt 19,00\nZahlbetrag 119,00\n")['amount_ht'] === 100.0, 'a subtotal that fits net + VAT = gross is the net total');
+check(parse("Rechnungssumme 1190,00 EUR\n")['amount_ttc'] === 1190.0, 'a four-digit amount without thousands separator');
+check(parse("Gesamtbetrag 12345,67 EUR\n")['amount_ttc'] === 12345.67, 'a five-digit amount without thousands separator');
+check(parse("Gesamtbetrag 15.05.2026 1190,00\n")['amount_ttc'] === 1190.0, 'a date in front of an amount without thousands separator is skipped');
+check(parse("Rechnungssumme: netto 100,00\nZahlbetrag 119,00\n")['amount_ttc'] === 119.0, 'a colon between "Rechnungssumme" and "netto" does not hide the net qualifier');
+check(parse("Bruttopreis 59,50 EUR\nGesamt 119,00 EUR\n")['amount_ttc'] === 119.0, 'a "Gesamt" row wins over a plain "Bruttopreis"');
+check(parse("Alpha GmbH\nMax Müller . Hauptstr. 1 . 12345 Berlin\n")['supplier_name'] === 'Alpha GmbH', 'a dot-separated line of a person does not replace the company with a legal form');
+check(parse("Reiseziel: Beispiel AG Logistik\nHotel Beispielhof, Teststr. 28, 12345 Musterstadt\n")['supplier_name'] === 'Hotel Beispielhof', 'a legal form behind a label ("Reiseziel:") does not replace a sender line');
+check(parse("Alpha2 GmbH\nMax Müller . Hauptstr. 1 . 12345 Berlin\n")['supplier_name'] === 'Alpha2 GmbH', 'a company name with a digit is still a company above a person line');
+check(parse("50Hertz Transmission GmbH\nMax Müller, Hauptstr. 1, 12345 Berlin\n")['supplier_name'] === '50Hertz Transmission GmbH', 'a company name that starts with digits is still a company');
+check(parse("1&1 Telecom GmbH\nMax Müller . Hauptstr. 1 . 12345 Berlin\n")['supplier_name'] === '1&1 Telecom GmbH', '"1&1" is still a company');
+check(strpos(parse("jemand@example.com\nAcme Hosting\nInvoice 2026-1\n")['supplier_name'], '@') === false, 'an e-mail address is no supplier name');
+check(parse("Rechnung IN2611-0077\nAcme Hosting\nNr. 5\n")['supplier_name'] === 'Acme Hosting', 'a document title is no supplier name');
+check(is_array(parse("Rechnung\n\xE4\xF6\xFC Gesamt 1,00\n")), 'text that is not valid UTF-8 does not break the header parse');
+$l = auvorechnungsimport_parse_text_lines("Lizenz Plan A   2   10,00   20,00\n");
+check(count($l) === 1 && $l[0]['label'] === 'Lizenz Plan A', 'a trailing single letter of a label stays');
+check(count(auvorechnungsimport_parse_text_lines("Angebot 4 a 5 Tage Laufzeit   20,00\n")) === 0, 'a coincidental product without a price word is no line');
+$l = auvorechnungsimport_parse_text_lines("Beispiel 07/2026 17,5 Tage à 840          14.700,00\n");
+check(count($l) === 1 && $l[0]['price'] == 840.0, 'a price right after "à"');
 echo "OK: ".$checks." text recognition checks passed.\n";

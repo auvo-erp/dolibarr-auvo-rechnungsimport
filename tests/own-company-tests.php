@@ -71,6 +71,14 @@ check(is_own('Ganz Anders AG', '', '12 345 67890', true), 'e-invoice: own tax nu
 check(is_own($ownName, '', '', true), 'e-invoice without any identifier: the name decides');
 check(!is_own('Ganz Anders AG', '', '', true), 'e-invoice without identifier and another name is not own');
 
+// OCR reads the letter O as the digit 0
+$conf->global->MAIN_INFO_SOCIETE_NOM = 'OWN GmbH';
+$conf->global->AUVORECHNUNGSIMPORT_OWN_COMPANY_ALIASES = '';
+check(is_own('0WN GmbH', '', '', false), 'OCR: "0WN" for "OWN" is the own company');
+check(!is_own('1WN GmbH', '', '', false), 'another digit is another company');
+$conf->global->MAIN_INFO_SOCIETE_NOM = 'H0O2 Beratung GmbH';
+check(is_own('HO02 Beratung GmbH', '', '', false) && is_own('H0O2 Beratung GmbH', '', '', false) && is_own('HOO2 Beratung GmbH', '', '', false), 'OCR: every mix of O and 0 in a name is the own company');
+
 // Reasons say which comparison fired.
 $reasons = array();
 auvorechnungsimport_is_own_company_supplier(null, array('supplier_name' => 'Ganz Anders AG', 'supplier_vat' => '', 'supplier_tax_id' => '12 345 67890'), 0, true, $reasons);
